@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, CheckCircle2, AlertCircle, ChevronDown } from "lucide-react";
+import { ArrowRight, CheckCircle2, AlertCircle, ChevronDown } from "lucide-react";
 
 const topics = [
   "General support",
@@ -73,38 +73,36 @@ export default function ContactPage() {
         <div className="lg:col-span-5 space-y-6">
           <div className="space-y-2">
             <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.02em] text-[var(--text)]">
-              Contact Domari Labs
+              Contact FraudShield
             </h1>
             <p className="text-base text-[var(--text-muted)] leading-relaxed">
-              Questions about FraudShield, enterprise API access, or urgent scam campaigns? Reach our engineering team in Kigali.
+              Questions about FraudShield, API access, or urgent scam campaigns? Send a message directly to our security team.
             </p>
           </div>
 
           <dl className="space-y-4 pt-2 text-[0.9375rem]">
             <div>
-              <dt className="text-sm text-[var(--text-muted)]">Built by</dt>
+              <dt className="text-sm text-[var(--text-muted)]">Support team</dt>
               <dd className="font-semibold text-[var(--text)] mt-0.5">
-                Domari Global Solutions Ltd (Domari Labs)
+                FraudShield Security & Verification
               </dd>
             </div>
             <div>
-              <dt className="text-sm text-[var(--text-muted)]">Headquarters</dt>
+              <dt className="text-sm text-[var(--text-muted)]">Response time</dt>
               <dd className="font-semibold text-[var(--text)] mt-0.5">
-                Kigali, Rwanda
+                Within one business day
               </dd>
             </div>
             <div>
-              <dt className="text-sm text-[var(--text-muted)]">Company website</dt>
+              <dt className="text-sm text-[var(--text-muted)]">Report a scam directly</dt>
               <dd className="mt-0.5">
-                <a
-                  href="https://www.domarilabs.tech"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  href="/report"
                   className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                 >
-                  domarilabs.tech
-                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                </a>
+                  Submit to the threat feed
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
               </dd>
             </div>
           </dl>
@@ -136,7 +134,7 @@ export default function ContactPage() {
                 <h2 className="text-xl font-bold">Message received</h2>
               </div>
               <p className="text-base text-[var(--text)] leading-relaxed">
-                Thank you for reaching out. The Domari Labs team has logged your inquiry and responds within one business day.
+                Thank you for reaching out. The FraudShield team has logged your inquiry and responds within one business day.
               </p>
               <button
                 type="button"
@@ -241,7 +239,7 @@ export default function ContactPage() {
               )}
 
               <button type="submit" disabled={loading} className="btn-primary w-full">
-                {loading ? "Sending message…" : "Send message to Domari Labs"}
+                {loading ? "Sending message…" : "Send message"}
                 {!loading && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
               </button>
             </form>

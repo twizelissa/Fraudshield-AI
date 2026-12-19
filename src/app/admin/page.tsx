@@ -211,7 +211,7 @@ export default function AdminPage() {
             Admin console
           </h1>
           <p className="text-base text-[var(--text-muted)]">
-            Sign in with an authorized Domari Labs administrator email to manage reports, scans, and inquiries.
+            Sign in with an authorized administrator email to manage reports, scans, and inquiries.
           </p>
         </div>
 
@@ -238,7 +238,7 @@ export default function AdminPage() {
                 required
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                placeholder="admin@domarilabs.tech"
+                placeholder="admin@fraudshield.app"
                 className="field-input"
               />
             </div>
@@ -282,7 +282,7 @@ export default function AdminPage() {
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-3xl font-bold tracking-[-0.02em] text-[var(--text)]">
-            Domari Labs security console
+            FraudShield security console
           </h1>
           <p className="text-sm text-[var(--text-muted)]">
             Signed in as <strong className="text-[var(--text)]">{adminEmail}</strong>

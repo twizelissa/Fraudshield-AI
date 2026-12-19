@@ -83,7 +83,7 @@ export default function ScamResultCard({ result, onReset }: ScamResultCardProps)
 
   const handleCopy = async () => {
     const report = [
-      "FraudShield Verification Report (Domari Labs)",
+      "FraudShield Verification Report",
       `Report ID: #fs-${result.id.slice(0, 8)}`,
       `Risk Score: ${result.risk_score}/100 (${result.risk_level})`,
       `Category: ${result.scam_category}`,

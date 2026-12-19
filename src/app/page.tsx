@@ -8,9 +8,9 @@ import FraudShieldLogo from "@/components/FraudShieldLogo";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "FraudShield — Scam Verification by Domari Labs",
+  title: "FraudShield — Scam Detection & Verification",
   description:
-    "Check suspicious messages, links, and screenshots before you reply or pay. Built by Domari Labs in Kigali, Rwanda.",
+    "Check suspicious messages, links, and screenshots before you reply or pay.",
 };
 
 const campaignFlyers = [
@@ -123,7 +123,7 @@ export default async function HomePage() {
             <div className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface)]">
               <Image
                 src="/images/hero-shield.jpg"
-                alt="Domari Navy geometric metal and glass shield deflecting a crimson phishing hook"
+                alt="FraudShield geometric navy metal and glass shield deflecting a crimson phishing hook"
                 width={1200}
                 height={900}
                 priority
@@ -131,7 +131,7 @@ export default async function HomePage() {
               />
             </div>
             <figcaption className="mt-3 text-sm text-[var(--text-muted)]">
-              FraudShield — built by Domari Labs in Kigali, Rwanda.
+              FraudShield checks text, links, and screenshots in seconds.
             </figcaption>
           </figure>
         </div>

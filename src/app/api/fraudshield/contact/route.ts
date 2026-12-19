@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
       {
         success: true,
         id: saved.id,
-        message: "Message received by Domari Labs. We reply within one business day.",
+        message: "Message received by the FraudShield team. We reply within one business day.",
       },
       { status: 201 }
     );

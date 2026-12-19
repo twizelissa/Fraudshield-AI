@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
-import { Flag, CheckCircle, AlertCircle, ChevronDown, Lock } from "lucide-react";
+import { Flag, CheckCircle2, AlertCircle, ChevronDown, ArrowRight } from "lucide-react";
 
 const scamCategories = [
   "Fake job",
@@ -16,20 +17,32 @@ const scamCategories = [
   "Other",
 ];
 
+interface UserState {
+  email: string;
+  name: string;
+}
+
 export default function ReportPage() {
   const [form, setForm] = useState({
     reportedMessage: "",
     category: "",
     country: "",
   });
-  const [user, setUser] = useState<{ email: string; name: string | null } | null>(null);
+  const [user, setUser] = useState<UserState | null>(null);
+  const [googleConfigured, setGoogleConfigured] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/fraudshield/auth/user")
+    fetch("/api/fraudshield/auth/user", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => setUser(d.user))
-      .catch(() => { })
+      .then((d) => {
+        setUser(d.user ?? null);
+        setGoogleConfigured(Boolean(d.providers?.googleOneTap));
+      })
+      .catch(() => {})
       .finally(() => setAuthChecked(true));
   }, []);
 
@@ -41,28 +54,31 @@ export default function ReportPage() {
       body: JSON.stringify({ credential }),
     });
     const data = await res.json();
-    if (data.success) setUser(data.user);
-    else setError(data.error ?? "Google sign-in failed.");
+    if (data.success) {
+      setUser(data.user);
+      window.dispatchEvent(new Event("fs-auth-changed"));
+    } else {
+      setError(data.error ?? "Google sign-in failed.");
+    }
   };
 
   const handleSignOut = async () => {
     await fetch("/api/fraudshield/auth/user", { method: "DELETE" });
     setUser(null);
+    window.dispatchEvent(new Event("fs-auth-changed"));
   };
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    if (error) setError(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.reportedMessage.trim() || form.reportedMessage.trim().length < 10) {
-      setError("Payload content buffer requires at least 10 characters.");
+    if (form.reportedMessage.trim().length < 10) {
+      setError("Enter at least 10 characters quoting or describing the scam message.");
       return;
     }
 
@@ -81,98 +97,135 @@ export default function ReportPage() {
       });
 
       const data = await res.json();
-      if (res.status === 401) setUser(null);
-      if (!data.success) {
-        setError(data.error ?? "Threat submission failed. Please try again.");
+      if (res.status === 401) {
+        setUser(null);
+        setError("Your session expired. Sign in to submit your report.");
         return;
       }
+      if (!res.ok || !data.success) {
+        setError(data.error ?? "Could not submit your report. Try again.");
+        return;
+      }
+
       setSuccess(true);
       setForm({ reportedMessage: "", category: "", country: "" });
     } catch {
-      setError("Console connection error. Unable to dispatch payload.");
+      setError("Network error while sending your report. Try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="bg-[#F8F6F0] min-h-screen px-4 py-16">
-      <div className="mx-auto max-w-2xl">
-        {/* Header - concise, app-like */}
-        <div className="text-center mb-8 animate-fade-in">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-black tracking-tight">
-            Report a Scam
-          </h1>
-          <p className="text-black text-xs sm:text-sm font-medium mt-1">
-            Submit suspicious messages to help protect others.
-          </p>
-        </div>
+    <div className="mx-auto max-w-2xl px-4 sm:px-6 py-12 sm:py-16 space-y-8">
+      <header className="space-y-2">
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.02em] text-[var(--text)]">
+          Report a scam
+        </h1>
+        <p className="text-base text-[var(--text-muted)] max-w-[54ch]">
+          Share a suspicious message so FraudShield flags it for everyone else. Your email stays private on the public feed.
+        </p>
+      </header>
 
-        {!authChecked ? null : !user ? (
-          <div className="card-editorial w-full max-w-sm mx-auto rounded-2xl border border-[#E5E0D8] bg-white p-7 shadow-xs space-y-5 text-center animate-scale-in">
-            <Lock className="h-7 w-7 text-[#0A2417] mx-auto" />
-            <div>
-              <h2 className="text-base font-bold text-black">Sign in to report</h2>
-              <p className="text-xs text-black mt-1 font-medium">
-                Sign in with Google to submit scam messages.
-              </p>
-            </div>
-            <GoogleSignInButton onCredential={handleCredential} text="signup_with" />
-            {error && <p className="text-xs text-[#DC2626] font-bold">{error}</p>}
-          </div>
-        ) : success ? (
-          <div className="card-editorial p-8 text-center bg-white border border-[#E5E0D8] rounded-2xl shadow-xs animate-scale-in">
-            <div className="flex justify-center mb-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F0FDF4] text-[#166534] border border-[#BBF7D0]">
-                <CheckCircle className="h-5 w-5" />
-              </div>
-            </div>
-            <h2 className="text-base font-bold text-black mb-1 tracking-tight">Report Submitted</h2>
-            <p className="text-black mb-5 leading-relaxed font-medium text-xs">
-              Thank you. Your report helps alert other users.
+      {!authChecked ? (
+        <div className="p-8 rounded-[var(--radius-lg)] bg-[var(--surface)] text-base text-[var(--text-muted)]">
+          Checking session…
+        </div>
+      ) : !user ? (
+        <div className="p-6 sm:p-8 rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] space-y-5">
+          <div className="space-y-1.5">
+            <h2 className="text-xl font-bold text-[var(--text)]">
+              Sign in before reporting
+            </h2>
+            <p className="text-base text-[var(--text-muted)]">
+              Signing in keeps the community threat feed free of spam submissions.
             </p>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <Link href="/login?next=/report" className="btn-primary text-sm">
+              Log in with email
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link href="/signup?next=/report" className="btn-secondary text-sm">
+              Create free account
+            </Link>
+          </div>
+
+          {googleConfigured && (
+            <div className="pt-3 border-t border-[var(--line)] space-y-3">
+              <p className="text-sm text-[var(--text-muted)]">Or continue with Google:</p>
+              <GoogleSignInButton onCredential={handleCredential} text="continue_with" />
+            </div>
+          )}
+
+          {error && (
+            <p role="alert" className="text-sm font-medium text-[var(--danger)]">
+              {error}
+            </p>
+          )}
+        </div>
+      ) : success ? (
+        <div className="p-6 sm:p-8 rounded-[var(--radius-lg)] border border-[var(--safe-line)] bg-[var(--safe-surface)] space-y-4 animate-reveal">
+          <div className="flex items-center gap-2.5 text-[var(--safe)]">
+            <CheckCircle2 className="h-6 w-6 shrink-0" aria-hidden="true" />
+            <h2 className="text-xl font-bold">Report published</h2>
+          </div>
+          <p className="text-base text-[var(--text)] leading-relaxed">
+            Your report is now live in the FraudShield threat feed and indexed into future scam checks.
+          </p>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Link href="/threats" className="btn-primary text-sm">
+              View threat feed
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
             <button
+              type="button"
               onClick={() => setSuccess(false)}
-              className="px-5 py-2.5 rounded-xl btn-pine text-xs font-bold shadow-xs cursor-pointer"
+              className="btn-secondary text-sm"
             >
-              Submit Another Report
+              Report another message
             </button>
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="card-editorial bg-white rounded-2xl border border-[#E5E0D8] p-5 sm:p-7 shadow-xs space-y-4 animate-scale-in">
-            <div className="flex items-center justify-between gap-3 text-xs text-black font-semibold">
-              <span className="truncate">Signed in as {user.email}</span>
-              <button type="button" onClick={handleSignOut} className="text-[#0A2417] font-bold hover:underline cursor-pointer shrink-0">
-                Sign out
-              </button>
-            </div>
-            {/* Scam message */}
-            <div>
-              <label
-                htmlFor="reportedMessage"
-                className="block text-xs font-bold text-black mb-1.5"
-              >
-                Message Content <span className="text-[#DC2626]">*</span>
-              </label>
-              <textarea
-                id="reportedMessage"
-                name="reportedMessage"
-                required
-                value={form.reportedMessage}
-                onChange={handleChange}
-                placeholder="Paste suspicious text email, SMS, or WhatsApp message here..."
-                className="w-full rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] px-3.5 py-3 text-xs sm:text-sm text-black placeholder:text-black/50 focus:border-[#0A2417] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0A2417]/10 transition-all resize-none leading-relaxed font-sans font-medium"
-                rows={6}
-              />
-            </div>
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          className="p-6 sm:p-8 rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] space-y-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="text-[var(--text-muted)]">
+              Reporting as <strong className="text-[var(--text)]">{user.email}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="min-h-[44px] px-2 font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+            >
+              Sign out
+            </button>
+          </div>
 
-            {/* Category */}
-            <div>
-              <label
-                htmlFor="category"
-                className="block text-xs font-bold text-black mb-1.5"
-              >
-                Category
+          <div className="space-y-2">
+            <label htmlFor="reportedMessage" className="block text-sm font-semibold text-[var(--text)]">
+              Suspicious message
+            </label>
+            <textarea
+              id="reportedMessage"
+              name="reportedMessage"
+              required
+              rows={6}
+              value={form.reportedMessage}
+              onChange={handleChange}
+              placeholder="Paste the SMS, WhatsApp text, email, or link you received..."
+              className="field-input resize-y min-h-[144px]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label htmlFor="category" className="block text-sm font-semibold text-[var(--text)]">
+                Scam category
               </label>
               <div className="relative">
                 <select
@@ -180,66 +233,55 @@ export default function ReportPage() {
                   name="category"
                   value={form.category}
                   onChange={handleChange}
-                  className="w-full appearance-none rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm text-black focus:border-[#0A2417] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0A2417]/10 transition-all font-semibold cursor-pointer"
+                  className="field-input appearance-none pr-10 cursor-pointer"
                 >
-                  <option value="" className="bg-white text-black font-medium">Select Category...</option>
+                  <option value="">Choose category…</option>
                   {scamCategories.map((cat) => (
-                    <option key={cat} value={cat} className="bg-white text-black font-medium">
+                    <option key={cat} value={cat}>
                       {cat}
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-black" />
+                <ChevronDown
+                  className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]"
+                  aria-hidden="true"
+                />
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="country"
-                className="block text-xs font-bold text-black mb-1.5"
-              >
+            <div className="space-y-2">
+              <label htmlFor="country" className="block text-sm font-semibold text-[var(--text)]">
                 Country (optional)
               </label>
               <input
                 id="country"
                 name="country"
                 type="text"
+                autoComplete="country-name"
                 value={form.country}
                 onChange={handleChange}
-                placeholder="e.g. Kenya, USA, Nigeria"
-                className="w-full rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm text-black placeholder:text-black/50 focus:border-[#0A2417] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0A2417]/10 transition-all font-medium"
+                placeholder="e.g. Rwanda, Kenya, Nigeria"
+                className="field-input"
               />
             </div>
+          </div>
 
-            {/* Error */}
-            {error && (
-              <div className="flex items-start gap-2 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] p-3 text-xs text-[#991B1B]">
-                <AlertCircle className="h-4 w-4 text-[#DC2626] shrink-0 mt-0.5" />
-                <p className="font-semibold">{error}</p>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 rounded-xl btn-pine py-3 text-xs font-bold shadow-xs disabled:opacity-50 transition-all cursor-pointer"
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 p-4 rounded-[var(--radius-sm)] bg-[var(--danger-surface)] border border-[var(--danger-line)] text-sm font-medium text-[var(--danger)]"
             >
-              {loading ? (
-                "Submitting..."
-              ) : (
-                <>
-                  <Flag className="h-4 w-4" />
-                  Submit Report
-                </>
-              )}
-            </button>
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
 
-            <p className="text-center text-xs text-black font-medium px-4 leading-normal">
-              Reports are verified and shared in the community threat feed.
-            </p>
-          </form>
-        )}
-      </div>
+          <button type="submit" disabled={loading} className="btn-primary w-full">
+            <Flag className="h-4 w-4" aria-hidden="true" />
+            {loading ? "Publishing report…" : "Publish scam report"}
+          </button>
+        </form>
+      )}
     </div>
   );
 }

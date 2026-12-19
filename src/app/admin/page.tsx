@@ -1,33 +1,28 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 import {
-  Terminal,
-  Activity,
   Search,
-  Filter,
-  Calendar,
-  MapPin,
-  User,
-  Copy,
-  ShieldAlert,
+  ChevronDown,
+  Trash2,
   Loader2,
-  X,
-  Check,
-  ChevronRight,
-  Database,
-  Globe,
+  AlertCircle,
   Lock,
-  Heart,
+  Copy,
+  Check,
+  X,
 } from "lucide-react";
+import { ScamReportItem, ContactMessageItem } from "@/types/fraudshield";
 
-interface ScamReport {
+interface RecentScan {
   id: string;
-  reportedMessage: string;
-  category: string | null;
-  country: string | null;
-  userEmail: string | null;
+  inputText: string;
+  riskScore: number;
+  riskLevel: string;
+  scamCategory: string;
+  hasImage: boolean;
+  confidenceLevel: string;
   createdAt: string;
 }
 
@@ -43,154 +38,154 @@ const categories = [
   "Other",
 ];
 
+type AdminTab = "reports" | "scans" | "contacts";
+
 export default function AdminPage() {
-  const [reports, setReports] = useState<ScamReport[]>([]);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [adminEmail, setAdminEmail] = useState<string | null>(null);
+  const [googleConfigured, setGoogleConfigured] = useState(false);
+
+  const [emailInput, setEmailInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const [activeTab, setActiveTab] = useState<AdminTab>("reports");
+  const [reports, setReports] = useState<ScamReportItem[]>([]);
+  const [scans, setScans] = useState<RecentScan[]>([]);
+  const [contacts, setContacts] = useState<ContactMessageItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [error, setError] = useState<string | null>(null);
-
-  // Authentication State — in-memory only, resets on navigation
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [adminKey, setAdminKey] = useState("");
-  const [adminUser, setAdminUser] = useState("");
-
-  const [decryptError, setDecryptError] = useState(false);
-
-  // Upvote / Telemetry state (Stored in LocalStorage)
-  const [upvotedIds, setUpvotedIds] = useState<string[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const savedUpvotes = localStorage.getItem("fs-upvoted-ids");
-        return savedUpvotes ? JSON.parse(savedUpvotes) : [];
-      } catch (e) {
-        console.error("Localstorage read failed:", e);
-      }
-    }
-    return [];
-  });
-
-  // Drawer / Inspector state
-  const [selectedReport, setSelectedReport] = useState<ScamReport | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [selectedReport, setSelectedReport] = useState<ScamReportItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Stats derived from loaded reports
-  const totalSignals = reports.length;
-  const categoriesPresent = Array.from(new Set(reports.map(r => r.category).filter(Boolean))).length;
-  const countriesPresent = Array.from(new Set(reports.map(r => r.country).filter(Boolean))).length;
-
-  const fetchReports = async (searchVal = "", catVal = "", keyOverride?: string) => {
+  const loadConsoleData = useCallback(async (searchVal = "", catVal = "") => {
     setLoading(true);
     setError(null);
     try {
-      const activeKey = keyOverride !== undefined ? keyOverride : adminKey;
-      if (!activeKey) return; // Do not fetch database reports if unauthenticated!
-
       const qParams = new URLSearchParams();
-      if (searchVal.trim()) qParams.append("q", searchVal.trim());
-      if (catVal) qParams.append("category", catVal);
-      qParams.append("admin_key", activeKey);
+      if (searchVal.trim()) qParams.set("q", searchVal.trim());
+      if (catVal) qParams.set("category", catVal);
 
-      const headers: Record<string, string> = {
-        "x-admin-key": activeKey
-      };
+      const [reportsRes, statsRes, contactsRes] = await Promise.all([
+        fetch(`/api/fraudshield/complaints?${qParams.toString()}`, { cache: "no-store" }),
+        fetch("/api/fraudshield/stats", { cache: "no-store" }),
+        fetch("/api/fraudshield/contact", { cache: "no-store" }),
+      ]);
 
-      const res = await fetch(`/api/fraudshield/complaints?${qParams.toString()}`, {
-        headers
-      });
-      const result = await res.json();
+      const [reportsJson, statsJson, contactsJson] = await Promise.all([
+        reportsRes.json(),
+        statsRes.json(),
+        contactsRes.json(),
+      ]);
 
-      if (!result.success) {
-        throw new Error(result.error || "Failed to fetch threat database");
+      if (reportsJson.success) setReports(reportsJson.data || []);
+      if (statsJson.success && statsJson.data?.recentScans) {
+        setScans(statsJson.data.recentScans);
       }
-      setReports(result.data || []);
-    } catch (err) {
-      console.error(err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load threat reports. Please check your connection and try again."
-      );
+      if (contactsJson.success) setContacts(contactsJson.data || []);
+    } catch {
+      setError("Could not load admin console records.");
     } finally {
       setLoading(false);
     }
-  };
-
-  // Mount logic - restore admin session & local upvote lists
-  useEffect(() => {
-    if (adminKey) {
-      const timer = setTimeout(() => {
-        fetchReports("", "", adminKey);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Watch for category selection changes
   useEffect(() => {
-    if (isAdmin) {
-      const timer = setTimeout(() => {
-        fetchReports(search, category);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
+    fetch("/api/fraudshield/auth/user", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        setGoogleConfigured(Boolean(d.providers?.googleOneTap));
+        if (d.user?.role === "admin") {
+          setAdminEmail(d.user.email);
+          void loadConsoleData();
+        }
+      })
+      .catch(() => {})
+      .finally(() => setAuthChecked(true));
+  }, [loadConsoleData]);
+
+  useEffect(() => {
+    if (!adminEmail) return;
+    const timer = setTimeout(() => {
+      void loadConsoleData(search, category);
+    }, 0);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category]);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
+  const handleEmailAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isAdmin) {
-      fetchReports(search, category);
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const res = await fetch("/api/fraudshield/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailInput.trim(), password: passwordInput }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setAuthError(data.error || "Incorrect credentials.");
+        return;
+      }
+      if (data.user?.role !== "admin") {
+        setAuthError("This account does not have administrator access.");
+        return;
+      }
+      setAdminEmail(data.user.email);
+      window.dispatchEvent(new Event("fs-auth-changed"));
+      void loadConsoleData();
+    } catch {
+      setAuthError("Network error while signing in.");
+    } finally {
+      setAuthLoading(false);
     }
   };
 
   const handleGoogleCredential = async (credential: string) => {
+    setAuthError(null);
     const res = await fetch("/api/fraudshield/auth/google", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ credential }),
     });
     const result = await res.json();
-    if (!result.success) {
-      setDecryptError(true);
-      setTimeout(() => setDecryptError(false), 2500);
+    if (!res.ok || !result.success) {
+      setAuthError(result.error || "Account is not authorized as admin.");
       return;
     }
-    setIsAdmin(true);
-    setAdminKey(credential);
-    setAdminUser(result.email);
-    fetchReports("", "", credential);
+    setAdminEmail(result.email);
+    window.dispatchEvent(new Event("fs-auth-changed"));
+    void loadConsoleData();
   };
 
-  const handleLogout = () => {
-    setIsAdmin(false);
-    setAdminKey("");
-    setAdminUser("");
+  const handleDeleteReport = async (id: string) => {
+    if (!window.confirm("Remove this scam report from the database?")) return;
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/fraudshield/complaints?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setReports((prev) => prev.filter((r) => r.id !== id));
+        if (selectedReport?.id === id) setSelectedReport(null);
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/fraudshield/auth/user", { method: "DELETE" });
+    setAdminEmail(null);
     setReports([]);
-  };
-
-  // Deterministic stable base upvotes based on report id hash
-  const getBaseUpvotes = (id: string) => {
-    let hash = 0;
-    for (let i = 0; i < id.length; i++) {
-      hash += id.charCodeAt(i);
-    }
-    return (hash % 24) + 6; // Stable number between 6 and 29
-  };
-
-  const handleUpvote = (e: React.MouseEvent, id: string) => {
-    e.stopPropagation(); // Avoid triggering card details inspection drawer
-
-    let nextUpvotes;
-    if (upvotedIds.includes(id)) {
-      nextUpvotes = upvotedIds.filter(x => x !== id);
-    } else {
-      nextUpvotes = [...upvotedIds, id];
-    }
-
-    setUpvotedIds(nextUpvotes);
-    localStorage.setItem("fs-upvoted-ids", JSON.stringify(nextUpvotes));
+    setScans([]);
+    setContacts([]);
+    window.dispatchEvent(new Event("fs-auth-changed"));
   };
 
   const handleCopyPayload = async (text: string, id: string) => {
@@ -199,319 +194,389 @@ export default function AdminPage() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  // 1. Sign-in screen
-  if (!isAdmin) {
+  if (!authChecked) {
     return (
-      <div className="min-h-screen bg-[#F8F6F0] flex items-center justify-center p-4">
-        <div className="card-editorial w-full max-w-sm rounded-2xl border border-[#E5E0D8] bg-white p-7 shadow-xs space-y-5 text-center">
-          <div className="text-center">
-            <Lock className="h-7 w-7 text-[#0A2417] mx-auto mb-3" />
-            <h2 className="text-lg font-bold text-black">Admin Sign In</h2>
-            <p className="text-xs text-black mt-1 font-medium">Access database records.</p>
-          </div>
+      <div className="mx-auto max-w-5xl px-4 py-20 text-base text-[var(--text-muted)]">
+        Checking administrator session…
+      </div>
+    );
+  }
 
-          <GoogleSignInButton onCredential={handleGoogleCredential} />
-          {decryptError && (
-            <p className="text-xs text-[#DC2626] text-center font-bold">Unauthorized account.</p>
+  if (!adminEmail) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 sm:py-24 space-y-6">
+        <div className="space-y-2">
+          <Lock className="h-7 w-7 text-[var(--accent)]" aria-hidden="true" />
+          <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">
+            Admin console
+          </h1>
+          <p className="text-base text-[var(--text-muted)]">
+            Sign in with an authorized Domari Labs administrator email to manage reports, scans, and inquiries.
+          </p>
+        </div>
+
+        <div className="p-6 sm:p-8 rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] space-y-5">
+          {googleConfigured && (
+            <div className="space-y-4">
+              <GoogleSignInButton onCredential={handleGoogleCredential} text="signin_with" />
+              <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
+                <span className="h-px flex-1 bg-[var(--line)]" />
+                <span>or email login</span>
+                <span className="h-px flex-1 bg-[var(--line)]" />
+              </div>
+            </div>
           )}
+
+          <form onSubmit={handleEmailAdminLogin} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="admin-email" className="block text-sm font-semibold text-[var(--text)]">
+                Admin email
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                required
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="admin@domarilabs.tech"
+                className="field-input"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="admin-password" className="block text-sm font-semibold text-[var(--text)]">
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                required
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Enter password"
+                className="field-input"
+              />
+            </div>
+
+            {authError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 p-3.5 rounded-[var(--radius-sm)] bg-[var(--danger-surface)] border border-[var(--danger-line)] text-sm font-medium text-[var(--danger)]"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            <button type="submit" disabled={authLoading} className="btn-primary w-full">
+              {authLoading ? "Verifying…" : "Sign in to admin console"}
+            </button>
+          </form>
         </div>
       </div>
     );
   }
 
-  // 2. Admin Screen: App management console
   return (
-    <div className="min-h-screen bg-[#F8F6F0] py-10 px-4 relative">
-      <div className="mx-auto max-w-5xl relative z-10 animate-fade-in">
-
-        {/* Upper Session Info */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-6 border-b border-[#E5E0D8] pb-4">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-1 text-xs font-bold text-[#166534]">
-            <Activity className="h-3 w-3 text-[#166534]" />
-            Admin: {adminUser}
-          </div>
-
-          <button
-            onClick={handleLogout}
-            className="px-3.5 py-1.5 rounded-xl bg-white text-black border-1.5 border-[#E5E0D8] hover:border-black hover:bg-[#FAF8F5] text-xs font-bold shadow-xs cursor-pointer transition-all"
-          >
-            Log Out
-          </button>
-        </div>
-
-        {/* Title */}
-        <div className="mb-6 text-center animate-fade-in">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-black tracking-tight">
-            Threat Catalog
+    <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-8">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-3xl font-bold tracking-[-0.02em] text-[var(--text)]">
+            Domari Labs security console
           </h1>
-          <p className="text-black text-xs sm:text-sm font-medium mt-1">
-            Raw threat dispatches and user reports.
+          <p className="text-sm text-[var(--text-muted)]">
+            Signed in as <strong className="text-[var(--text)]">{adminEmail}</strong>
           </p>
         </div>
+        <button type="button" onClick={handleLogout} className="btn-secondary text-sm self-start">
+          Log out
+        </button>
+      </header>
 
-        {/* Telemetry Metrics Panel Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 animate-scale-in">
-          <div className="card-editorial p-3.5 rounded-xl border border-[#E5E0D8] bg-white shadow-xs">
-            <div className="text-xs font-bold text-black mb-0.5">Total Reports</div>
-            <div className="text-xl font-extrabold text-black tracking-tight">{totalSignals}</div>
-          </div>
-          <div className="card-editorial p-3.5 rounded-xl border border-[#E5E0D8] bg-white shadow-xs">
-            <div className="text-xs font-bold text-black mb-0.5">Categories</div>
-            <div className="text-xl font-extrabold text-[#D97706] tracking-tight">{categoriesPresent}</div>
-          </div>
-          <div className="card-editorial p-3.5 rounded-xl border border-[#E5E0D8] bg-white shadow-xs">
-            <div className="text-xs font-bold text-black mb-0.5">Regions</div>
-            <div className="text-xl font-extrabold text-[#0A2417] tracking-tight">{countriesPresent}</div>
-          </div>
-          <div className="card-editorial p-3.5 rounded-xl border border-[#E5E0D8] bg-white shadow-xs">
-            <div className="text-xs font-bold text-black mb-0.5">System State</div>
-            <div className="text-base font-extrabold text-[#166534] tracking-tight pt-0.5">ACTIVE</div>
-          </div>
+      <dl className="grid grid-cols-3 gap-4 p-5 rounded-[var(--radius-md)] bg-[var(--surface)]">
+        <div>
+          <dt className="text-sm text-[var(--text-muted)]">Community reports</dt>
+          <dd className="font-[family-name:var(--font-display)] text-2xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+            {reports.length}
+          </dd>
         </div>
+        <div>
+          <dt className="text-sm text-[var(--text-muted)]">Recent scans</dt>
+          <dd className="font-[family-name:var(--font-display)] text-2xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+            {scans.length}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-[var(--text-muted)]">Contact inquiries</dt>
+          <dd className="font-[family-name:var(--font-display)] text-2xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+            {contacts.length}
+          </dd>
+        </div>
+      </dl>
 
-        {/* Command Search Controls */}
-        <div className="card-editorial rounded-2xl p-3 sm:p-4 border border-[#E5E0D8] bg-white shadow-xs mb-6 animate-scale-in">
-          <form onSubmit={handleSearchSubmit} className="flex flex-col md:flex-row gap-2.5">
+      <div role="tablist" aria-label="Admin sections" className="flex flex-wrap gap-2 border-b border-[var(--line)] pb-3">
+        {(
+          [
+            { id: "reports", label: `Threat reports (${reports.length})` },
+            { id: "scans", label: `Scan logs (${scans.length})` },
+            { id: "contacts", label: `Contact inquiries (${contacts.length})` },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            role="tab"
+            type="button"
+            aria-selected={activeTab === tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`min-h-[44px] px-4 rounded-[var(--radius-sm)] text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === tab.id
+                ? "bg-[var(--accent)] text-[var(--text-on-ink)]"
+                : "bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-raised)]"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-            {/* Search Input field */}
-            <div className="flex-1 relative">
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search threats, emails, or keywords..."
-                className="w-full rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] pl-9 pr-3.5 py-2.5 text-xs sm:text-sm text-black placeholder:text-black/50 focus:border-[#0A2417] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0A2417]/10 transition-all font-medium"
-              />
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-black" />
+      {error && (
+        <div
+          role="alert"
+          className="p-4 rounded-[var(--radius-sm)] bg-[var(--danger-surface)] border border-[var(--danger-line)] text-sm font-medium text-[var(--danger)]"
+        >
+          {error}
+        </div>
+      )}
+
+      {activeTab === "reports" && (
+        <div className="space-y-6">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void loadConsoleData(search, category);
+            }}
+            className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
+          >
+            <div className="md:col-span-6 space-y-1.5">
+              <label htmlFor="admin-search" className="block text-sm font-semibold text-[var(--text)]">
+                Search reports or submitter email
+              </label>
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="admin-search"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Keyword, email, or country"
+                  className="field-input pl-10"
+                />
+              </div>
             </div>
 
-            {/* Dropdown filters */}
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <div className="relative min-w-[180px]">
+            <div className="md:col-span-4 space-y-1.5">
+              <label htmlFor="admin-category" className="block text-sm font-semibold text-[var(--text)]">
+                Category
+              </label>
+              <div className="relative">
                 <select
+                  id="admin-category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full appearance-none rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] px-3.5 py-2.5 pr-8 text-xs sm:text-sm text-black focus:border-[#0A2417] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0A2417]/10 transition-all font-semibold cursor-pointer"
+                  className="field-input appearance-none pr-10 cursor-pointer"
                 >
-                  <option value="" className="bg-white text-black font-medium">All Categories</option>
-                  {categories.map((cat) => (
-                    <option key={cat} value={cat} className="bg-white text-black font-medium">
-                      {cat}
+                  <option value="">All categories</option>
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
                     </option>
                   ))}
                 </select>
-                <Filter className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-black" />
+                <ChevronDown
+                  className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]"
+                  aria-hidden="true"
+                />
               </div>
+            </div>
 
-              <button
-                type="submit"
-                className="btn-pine px-5 py-2.5 rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                Search
+            <div className="md:col-span-2">
+              <button type="submit" className="btn-primary w-full text-sm">
+                Filter
               </button>
             </div>
-
           </form>
-        </div>
 
-        {/* Threat Listings Catalog */}
-        {loading ? (
-          <div className="card-editorial rounded-2xl border border-[#E5E0D8] bg-white p-12 text-center shadow-xs animate-scale-in">
-            <div className="flex justify-center mb-3">
-              <Loader2 className="h-7 w-7 text-[#0A2417] animate-spin" />
+          {loading ? (
+            <div className="py-12 text-center">
+              <Loader2 className="h-6 w-6 text-[var(--accent)] animate-spin mx-auto" />
             </div>
-            <h3 className="text-sm font-bold text-black mb-1">Loading database...</h3>
-            <p className="text-black text-xs font-medium">Fetching verified threats.</p>
-          </div>
-        ) : error ? (
-          <div className="p-6 text-center bg-[#FEF2F2] border border-[#FCA5A5] rounded-2xl shadow-xs animate-scale-in text-[#991B1B] text-xs">
-            <ShieldAlert className="h-7 w-7 text-[#DC2626] mx-auto mb-2" />
-            <h3 className="text-xs font-bold uppercase tracking-wider mb-1">Error Loading Data</h3>
-            <p className="text-xs text-black font-medium mb-3">{error}</p>
-            <button
-              onClick={() => fetchReports(search, category)}
-              className="px-4 py-2 rounded-xl border border-[#FCA5A5] bg-white hover:bg-[#FEF2F2] text-black font-bold text-xs"
-            >
-              Retry
-            </button>
-          </div>
-        ) : reports.length === 0 ? (
-          <div className="card-editorial rounded-2xl border border-[#E5E0D8] bg-white p-12 text-center shadow-xs animate-scale-in border-dashed">
-            <Database className="h-7 w-7 text-black mx-auto mb-2" />
-            <h3 className="text-sm font-bold text-black mb-1">No reports found</h3>
-            <p className="text-black text-xs font-medium leading-relaxed max-w-sm mx-auto">
-              No matching threats found.
+          ) : reports.length === 0 ? (
+            <p className="p-8 rounded-[var(--radius-md)] bg-[var(--surface)] text-base text-[var(--text-muted)]">
+              No reports found for this filter.
             </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-scale-in">
-            {reports.map((report) => {
-              const isUpvoted = upvotedIds.includes(report.id);
-              const upvoteCount = getBaseUpvotes(report.id) + (isUpvoted ? 1 : 0);
-
-              return (
+          ) : (
+            <div className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+              {reports.map((report) => (
                 <div
                   key={report.id}
-                  onClick={() => setSelectedReport(report)}
-                  className="card-editorial p-4 sm:p-5 rounded-2xl border border-[#E5E0D8] bg-white shadow-xs hover:border-black transition-all cursor-pointer flex flex-col justify-between group"
+                  className="py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
                 >
-                  <div>
-                    {/* Top card metadata */}
-                    <div className="flex items-center justify-between gap-2 mb-2.5 text-xs">
-                      <span className="px-2 py-0.5 rounded-full bg-[#FAF8F5] border border-[#E5E0D8] text-black font-bold text-[11px]">
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+                      <span className="font-semibold text-[var(--text)]">
                         {report.category || "General"}
                       </span>
-                      <span className="text-black font-bold flex items-center gap-1 text-[11px]">
-                        <Calendar className="h-3 w-3" />
+                      <span className="text-[var(--text-muted)]">
+                        {report.userEmail || "Anonymous"}
+                      </span>
+                      <span className="text-[var(--text-muted)] tabular-nums">
+                        {report.country || "Global"} —{" "}
                         {new Date(report.createdAt).toLocaleDateString()}
                       </span>
                     </div>
-
-                    {/* Body text snippet */}
-                    <p className="text-black text-xs leading-relaxed line-clamp-3 mb-3 whitespace-pre-line bg-[#FAF8F5] p-3 rounded-xl border border-[#E5E0D8] font-medium">
+                    <p className="text-sm text-[var(--text)] line-clamp-2">
                       {report.reportedMessage}
                     </p>
                   </div>
 
-                  {/* Bottom card details info row */}
-                  <div className="border-t border-[#E5E0D8] pt-2.5 flex items-center justify-between gap-3 text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className="text-black flex items-center gap-1 font-bold max-w-[130px] sm:max-w-none truncate text-[11px]">
-                        <User className="h-3.5 w-3.5 text-black shrink-0" />
-                        {report.userEmail || "Anonymous"}
-                      </span>
-                      {report.country && (
-                        <span className="text-black flex items-center gap-1 font-bold border-l border-[#E5E0D8] pl-2 text-[11px]">
-                          <MapPin className="h-3.5 w-3.5 text-black shrink-0" />
-                          {report.country}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Upvote & Inspect Actions */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        onClick={(e) => handleUpvote(e, report.id)}
-                        className={`flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer ${isUpvoted
-                          ? "bg-[#FEF2F2] border-[#FCA5A5] text-[#991B1B]"
-                          : "bg-[#FAF8F5] border-[#E5E0D8] text-black hover:border-black hover:bg-white"
-                          }`}
-                        aria-label="Upvote report"
-                      >
-                        <Heart className={`h-3 w-3 ${isUpvoted ? "fill-[#DC2626] text-[#DC2626]" : "text-black"}`} />
-                        {upvoteCount}
-                      </button>
-
-                      <span className="text-[#0A2417] font-bold text-xs flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                        Inspect
-                        <ChevronRight className="h-3 w-3" />
-                      </span>
-                    </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedReport(report)}
+                      className="btn-secondary text-sm px-3.5"
+                    >
+                      Inspect
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingId === report.id}
+                      onClick={() => void handleDeleteReport(report.id)}
+                      className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--danger-line)] bg-[var(--danger-surface)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                      aria-label="Delete report"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-
                 </div>
-              );
-            })}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
-      </div>
-
-      {/* Inspector Drawer Panel */}
-      {selectedReport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-fade-in" onClick={() => setSelectedReport(null)}>
-
-          <div
-            className="card-editorial w-full max-w-xl rounded-2xl border border-[#E5E0D8] bg-white shadow-2xl overflow-hidden animate-scale-in relative"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header Control */}
-            <div className="border-b border-[#E5E0D8] bg-[#FAF8F5] px-5 py-3.5 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <Terminal className="h-4 w-4 text-[#0A2417]" />
-                <span className="text-xs font-bold text-black">
-                  Report <code className="text-black ml-1 font-mono font-bold">#fs-{selectedReport.id.slice(0, 8)}</code>
+      {activeTab === "scans" && (
+        <div className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+          {scans.length === 0 ? (
+            <p className="py-8 text-base text-[var(--text-muted)]">No scans logged yet.</p>
+          ) : (
+            scans.map((scan) => (
+              <div key={scan.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+                    <span className="font-semibold text-[var(--text)]">{scan.scamCategory}</span>
+                    <span className="text-[var(--text-muted)]">
+                      {scan.hasImage ? "Screenshot" : "Text"}
+                    </span>
+                    <span className="text-[var(--text-muted)] tabular-nums">
+                      {new Date(scan.createdAt).toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="text-sm text-[var(--text-muted)] line-clamp-2">{scan.inputText}</p>
+                </div>
+                <span className="font-[family-name:var(--font-mono)] text-sm font-semibold tabular-nums px-3 py-1 rounded-full bg-[var(--surface)] text-[var(--text)] shrink-0 self-start">
+                  {scan.riskScore}/100 ({scan.riskLevel})
                 </span>
               </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {activeTab === "contacts" && (
+        <div className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+          {contacts.length === 0 ? (
+            <p className="py-8 text-base text-[var(--text-muted)]">No contact messages yet.</p>
+          ) : (
+            contacts.map((item) => (
+              <div key={item.id} className="py-4 space-y-1.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                  <span className="font-semibold text-[var(--text)]">
+                    {item.name} ({item.email})
+                  </span>
+                  <span className="text-[var(--text-muted)] tabular-nums">
+                    {item.topic} — {new Date(item.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <p className="text-sm text-[var(--text)] whitespace-pre-wrap">{item.message}</p>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {selectedReport && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+          onClick={() => setSelectedReport(null)}
+        >
+          <div
+            className="w-full max-w-xl rounded-[var(--radius-lg)] bg-[var(--bg)] border border-[var(--line)] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 bg-[var(--surface)] border-b border-[var(--line)] flex items-center justify-between">
+              <span className="font-[family-name:var(--font-mono)] text-sm font-semibold">
+                #fs-{selectedReport.id.slice(0, 8)}
+              </span>
               <button
+                type="button"
                 onClick={() => setSelectedReport(null)}
-                className="p-1 rounded-lg text-black hover:text-[#0A2417] hover:bg-[#FAF8F5] transition-all cursor-pointer"
+                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] cursor-pointer"
                 aria-label="Close"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
-
-            <div className="p-5 sm:p-6 space-y-4">
-
-              {/* Telemetry info cards row inside drawer */}
-              <div className="grid grid-cols-3 gap-2.5 text-xs">
-                <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-[#E5E0D8]">
-                  <div className="text-black font-bold mb-0.5 text-[11px]">Category</div>
-                  <div className="text-[#0A2417] font-bold text-xs">
-                    {selectedReport.category || "General"}
-                  </div>
-                </div>
-                <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-[#E5E0D8]">
-                  <div className="text-black font-bold mb-0.5 text-[11px]">Location</div>
-                  <div className="text-black font-bold text-xs flex items-center gap-1">
-                    <Globe className="h-3.5 w-3.5 text-[#0A2417] shrink-0" />
-                    {selectedReport.country || "Global"}
-                  </div>
-                </div>
-                <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-[#E5E0D8]">
-                  <div className="text-black font-bold mb-0.5 text-[11px]">Submitter</div>
-                  <div className="text-black font-bold text-xs truncate">
-                    {selectedReport.userEmail || "Anonymous"}
-                  </div>
-                </div>
+            <div className="p-6 space-y-4">
+              <div className="p-4 rounded-[var(--radius-md)] bg-[var(--surface)] text-sm whitespace-pre-wrap max-h-64 overflow-y-auto">
+                {selectedReport.reportedMessage}
               </div>
-
-              {/* Complete reported text payload */}
-              <div>
-                <div className="flex justify-between items-end mb-1.5 text-xs text-black font-bold">
-                  <span>Reported Text</span>
-                  <span>{new Date(selectedReport.createdAt).toLocaleDateString()}</span>
-                </div>
-                <div className="max-h-[260px] overflow-y-auto w-full rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] p-3 text-black text-xs leading-relaxed font-sans whitespace-pre-wrap select-all font-medium">
-                  {selectedReport.reportedMessage}
-                </div>
-              </div>
-
-              {/* Actions row inside drawer */}
-              <div className="pt-2 border-t border-[#E5E0D8] flex items-center justify-between gap-2.5">
+              <div className="flex items-center justify-between gap-3">
                 <button
-                  onClick={() => handleCopyPayload(selectedReport.reportedMessage, selectedReport.id)}
-                  className="btn-pine px-4 py-2 rounded-xl text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer"
+                  type="button"
+                  onClick={() =>
+                    void handleCopyPayload(selectedReport.reportedMessage, selectedReport.id)
+                  }
+                  className="btn-primary text-sm"
                 >
                   {copiedId === selectedReport.id ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-white animate-scale-in" />
+                      <Check className="h-4 w-4" />
                       Copied
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy Message
+                      <Copy className="h-4 w-4" />
+                      Copy text
                     </>
                   )}
                 </button>
-
                 <button
+                  type="button"
                   onClick={() => setSelectedReport(null)}
-                  className="px-4 py-2 rounded-xl bg-white text-black border-1.5 border-[#E5E0D8] hover:border-black hover:bg-[#FAF8F5] text-xs font-bold shadow-xs cursor-pointer transition-all"
+                  className="btn-secondary text-sm"
                 >
                   Close
                 </button>
               </div>
-
             </div>
-
           </div>
-
         </div>
       )}
-
     </div>
   );
 }

@@ -6,6 +6,15 @@ datasource db {
   provider = "sqlite"
 }
 
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  fullName     String
+  passwordHash String?
+  provider     String   @default("email")
+  role         String   @default("user")
+  createdAt    DateTime @default(now())
+}
 
 model ScamCheck {
   id                 String     @id @default(cuid())
@@ -15,14 +24,14 @@ model ScamCheck {
   riskLevel          String
   scamCategory       String
   summary            String
-  warningSigns       String // JSON array string
-  recommendedActions String // JSON array string
+  warningSigns       String
+  recommendedActions String
   confidenceLevel    String
   disclaimer         String
-  sources            String?    // JSON array string of found web sources/references
+  sources            String?
   hasImage           Boolean    @default(false)
   extractedText      String?
-  visualIndicators   String?    // JSON array string
+  visualIndicators   String?
   decisivenessFactor String?
   createdAt          DateTime   @default(now())
   feedback           Feedback[]
@@ -34,14 +43,26 @@ model ScamReport {
   category        String?
   country         String?
   userEmail       String?
+  upvotes         Int      @default(0)
+  status          String   @default("verified")
   createdAt       DateTime @default(now())
 }
 
 model Feedback {
   id          String    @id @default(cuid())
   scamCheckId String
-  userRating  Int // 1 = helpful, 0 = not helpful
+  userRating  Int
   userComment String?
   createdAt   DateTime  @default(now())
   scamCheck   ScamCheck @relation(fields: [scamCheckId], references: [id], onDelete: Cascade)
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  topic     String
+  message   String
+  status    String   @default("new")
+  createdAt DateTime @default(now())
 }

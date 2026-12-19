@@ -1,19 +1,78 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { Radio_Canada_Big, IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import FraudShieldNav from "@/components/FraudShieldNav";
-import BrainChargerLogo from "@/components/BrainChargerLogo";
-import { ArrowRight } from "lucide-react";
+import FraudShieldLogo from "@/components/FraudShieldLogo";
+import { ArrowUpRight } from "lucide-react";
+
+const radioCanadaBig = Radio_Canada_Big({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  display: "swap",
+  variable: "--font-radio-canada-big",
+  preload: true,
+});
+
+const ibmPlexSans = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  variable: "--font-ibm-plex-sans",
+  preload: true,
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
+  variable: "--font-ibm-plex-mono",
+  preload: false,
+});
+
+export const viewport: Viewport = {
+  themeColor: "#1d3c7a",
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
-  title: "FraudShield — Scam Detection & Security Verification",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL || "https://fraudshield.domarilabs.tech"
+  ),
+  title: {
+    default: "FraudShield — Scam Verification by Domari Labs",
+    template: "%s — FraudShield by Domari Labs",
+  },
   description:
-    "Verify suspicious messages, offers, and links. Detect fraud instantly.",
+    "Check suspicious messages, links, and screenshots before you reply or pay. Built by Domari Labs in Kigali, Rwanda.",
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
       { url: "/icon.png", type: "image/png" },
     ],
+  },
+  openGraph: {
+    title: "FraudShield — Scam Verification by Domari Labs",
+    description:
+      "Check suspicious messages, links, and screenshots before you reply or pay.",
+    type: "website",
+    siteName: "FraudShield by Domari Labs",
+    images: [
+      {
+        url: "/images/hero-shield.jpg",
+        width: 1200,
+        height: 900,
+        alt: "FraudShield geometric navy shield deflecting a phishing hook",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "FraudShield — Scam Verification by Domari Labs",
+    description:
+      "Check suspicious messages, links, and screenshots before you reply or pay.",
+    images: ["/images/hero-shield.jpg"],
   },
 };
 
@@ -23,79 +82,106 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="antialiased bg-[#F8F6F0] text-black min-h-screen flex flex-col font-sans selection:bg-[#0A2417] selection:text-white">
+    <html
+      lang="en"
+      className={`${radioCanadaBig.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
+    >
+      <body className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
         <FraudShieldNav />
         <main className="flex-1">{children}</main>
 
-        {/* Footer in very dark green */}
-        <footer className="border-t border-[#061910] bg-[#0A2417] text-white mt-16">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mb-8 items-start">
-
-              {/* Brand Column */}
-              <div className="md:col-span-5 space-y-3">
-                <Link href="/" className="flex items-center gap-2.5 group">
-                  <BrainChargerLogo className="h-7 w-7 text-white shrink-0" />
-                  <span className="text-lg font-extrabold tracking-tight text-white">
+        <footer className="on-ink bg-[var(--surface-ink)] text-[var(--text-on-ink)] mt-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12">
+              <div className="md:col-span-5 space-y-4">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-2.5 min-h-[44px] cursor-pointer"
+                >
+                  <FraudShieldLogo className="h-8 w-8 text-[var(--text-on-ink)] shrink-0" />
+                  <span className="font-[family-name:var(--font-display)] text-xl font-bold tracking-tight text-[var(--text-on-ink)]">
                     FraudShield
                   </span>
                 </Link>
-                <p className="text-xs text-white/90 leading-relaxed max-w-sm font-medium">
-                  Real-time scam verification and threat detection.
+                <p className="text-[0.9375rem] leading-relaxed text-[var(--text-on-ink-muted)] max-w-[40ch]">
+                  Instant scam detection for messages, offers, and screenshots. Built by Domari Labs in Kigali, Rwanda.
                 </p>
+                <div className="pt-1">
+                  <a
+                    href="https://www.domarilabs.tech"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-[var(--text-on-ink)] underline underline-offset-4 decoration-white/40 hover:decoration-white transition-colors cursor-pointer"
+                  >
+                    domarilabs.tech
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                </div>
               </div>
 
-              {/* Navigation Links Column */}
-              <div className="md:col-span-3 space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-white">Navigation</div>
-                <ul className="space-y-1.5 text-xs font-medium">
+              <div className="md:col-span-3 space-y-3">
+                <h2 className="text-sm font-semibold text-[var(--text-on-ink)]">
+                  Product
+                </h2>
+                <ul className="space-y-1 text-[0.9375rem]">
                   <li>
-                    <Link href="/" className="text-white/85 hover:text-white transition-colors">Home</Link>
+                    <Link
+                      href="/check"
+                      className="inline-flex items-center min-h-[44px] text-[var(--text-on-ink-muted)] hover:text-[var(--text-on-ink)] transition-colors cursor-pointer"
+                    >
+                      Scam scanner
+                    </Link>
                   </li>
                   <li>
-                    <Link href="/check" className="text-white/85 hover:text-white transition-colors">Scanner</Link>
+                    <Link
+                      href="/threats"
+                      className="inline-flex items-center min-h-[44px] text-[var(--text-on-ink-muted)] hover:text-[var(--text-on-ink)] transition-colors cursor-pointer"
+                    >
+                      Threat feed
+                    </Link>
                   </li>
                   <li>
-                    <Link href="/threats" className="text-white/85 hover:text-white transition-colors">Threats</Link>
-                  </li>
-                  <li>
-                    <Link href="/about" className="text-white/85 hover:text-white transition-colors">About</Link>
-                  </li>
-                  <li>
-                    <Link href="/report" className="text-white/85 hover:text-white transition-colors">Report</Link>
-                  </li>
-                  <li>
-                    <Link href="/contact" className="text-white/85 hover:text-white transition-colors">Contact</Link>
+                    <Link
+                      href="/report"
+                      className="inline-flex items-center min-h-[44px] text-[var(--text-on-ink-muted)] hover:text-[var(--text-on-ink)] transition-colors cursor-pointer"
+                    >
+                      Report a scam
+                    </Link>
                   </li>
                 </ul>
               </div>
 
-              {/* Advisory Card Column */}
-              <div className="md:col-span-4">
-                <div className="rounded-xl border border-[#13442D] bg-[#061910] p-4 space-y-2">
-                  <div className="text-[#FDE68A] text-xs font-bold uppercase tracking-wider">
-                    Safety Tip
-                  </div>
-                  <p className="text-xs text-white/90 leading-relaxed font-medium">
-                    Legitimate employers, grants, and schools never ask for advance fees or credentials via SMS or WhatsApp.
-                  </p>
-                  <div className="pt-0.5">
+              <div className="md:col-span-4 space-y-4">
+                <h2 className="text-sm font-semibold text-[var(--text-on-ink)]">
+                  Domari Labs
+                </h2>
+                <ul className="space-y-1 text-[0.9375rem]">
+                  <li>
                     <Link
-                      href="/check"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#A7F3D0] hover:text-white transition-colors"
+                      href="/about"
+                      className="inline-flex items-center min-h-[44px] text-[var(--text-on-ink-muted)] hover:text-[var(--text-on-ink)] transition-colors cursor-pointer"
                     >
-                      Verify offer <ArrowRight className="h-3 w-3" />
+                      About FraudShield
                     </Link>
-                  </div>
-                </div>
+                  </li>
+                  <li>
+                    <Link
+                      href="/contact"
+                      className="inline-flex items-center min-h-[44px] text-[var(--text-on-ink-muted)] hover:text-[var(--text-on-ink)] transition-colors cursor-pointer"
+                    >
+                      Contact the team
+                    </Link>
+                  </li>
+                </ul>
+                <p className="text-sm leading-relaxed text-[var(--text-on-ink-muted)] bg-[var(--surface-ink-raised)] rounded-[var(--radius-md)] p-4">
+                  Real employers, universities, and grant offices never ask for advance fees or one-time passcodes over SMS or WhatsApp.
+                </p>
               </div>
-
             </div>
 
-            {/* Bottom Row */}
-            <div className="border-t border-[#061910] pt-6 flex items-center justify-between text-xs text-white/80">
-              <p>© 2026 FraudShield</p>
+            <div className="mt-12 pt-6 border-t border-[var(--line-on-ink)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm text-[var(--text-on-ink-muted)]">
+              <p>© 2026 Domari Global Solutions Ltd (Domari Labs). Kigali, Rwanda.</p>
+              <p>Guidance tool — confirm sensitive requests on official websites.</p>
             </div>
           </div>
         </footer>

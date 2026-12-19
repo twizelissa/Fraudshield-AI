@@ -1,31 +1,19 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import {
-  Terminal,
   Search,
-  Filter,
-  Calendar,
-  MapPin,
+  ChevronDown,
   Copy,
-  ShieldAlert,
-  Loader2,
-  X,
   Check,
-  ChevronRight,
-  Database,
-  Globe,
-  Heart,
+  X,
+  Loader2,
+  ThumbsUp,
+  AlertCircle,
+  ArrowRight,
 } from "lucide-react";
-
-interface ScamReport {
-  id: string;
-  reportedMessage: string;
-  category: string | null;
-  country: string | null;
-  userEmail: string | null;
-  createdAt: string;
-}
+import { ScamReportItem } from "@/types/fraudshield";
 
 const categories = [
   "Fake job",
@@ -40,129 +28,112 @@ const categories = [
 ];
 
 export default function ThreatsPage() {
-  const [reports, setReports] = useState<ScamReport[]>([]);
+  const [reports, setReports] = useState<ScamReportItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [selectedReport, setSelectedReport] = useState<ScamReportItem | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [upvotingId, setUpvotingId] = useState<string | null>(null);
 
-  // Upvote / Telemetry state (Stored in LocalStorage)
   const [upvotedIds, setUpvotedIds] = useState<string[]>(() => {
     if (typeof window !== "undefined") {
       try {
-        const savedUpvotes = localStorage.getItem("fs-upvoted-ids");
-        return savedUpvotes ? JSON.parse(savedUpvotes) : [];
-      } catch (e) {
-        console.error("Localstorage read failed:", e);
+        const saved = localStorage.getItem("fs-upvoted-ids");
+        return saved ? JSON.parse(saved) : [];
+      } catch {
+        return [];
       }
     }
     return [];
   });
 
-  // Drawer / Inspector state
-  const [selectedReport, setSelectedReport] = useState<ScamReport | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  // Stats derived from loaded reports
-  const totalSignals = reports.length;
-  const categoriesPresent = Array.from(new Set(reports.map(r => r.category).filter(Boolean))).length;
-  const countriesPresent = Array.from(new Set(reports.map(r => r.country).filter(Boolean))).length;
-
-  const fetchReports = async (searchVal = "", catVal = "") => {
+  const fetchReports = useCallback(async (searchVal: string, catVal: string) => {
     setLoading(true);
     setError(null);
     try {
       const qParams = new URLSearchParams();
-      if (searchVal.trim()) qParams.append("q", searchVal.trim());
-      if (catVal) qParams.append("category", catVal);
+      if (searchVal.trim()) qParams.set("q", searchVal.trim());
+      if (catVal) qParams.set("category", catVal);
 
-      const res = await fetch(`/api/fraudshield/complaints?${qParams.toString()}`);
+      const res = await fetch(`/api/fraudshield/complaints?${qParams.toString()}`, {
+        cache: "no-store",
+      });
       if (!res.ok) {
-        throw new Error(`Server error (${res.status}). Please try again.`);
+        throw new Error(`Could not load threat feed (${res.status}).`);
       }
       const result = await res.json();
-
       if (!result.success) {
         throw new Error(result.error || "Unable to load threat reports.");
       }
       setReports(result.data || []);
     } catch (err) {
-      console.error(err);
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to load threat reports. Please check your connection and try again."
+          : "Unable to load threat reports. Check your connection and try again."
       );
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  // Mount logic - fetch reports on load and when category changes
   useEffect(() => {
-    let ignore = false;
-    const fetchOnMount = async () => {
-      try {
-        const qParams = new URLSearchParams();
-        if (category) qParams.append("category", category);
-
-        const res = await fetch(`/api/fraudshield/complaints?${qParams.toString()}`);
-        if (!res.ok) {
-          throw new Error(`Server error (${res.status}). Please try again.`);
-        }
-        const result = await res.json();
-        if (!ignore) {
-          if (!result.success) {
-            throw new Error(result.error || "Unable to load threat reports.");
-          }
-          setReports(result.data || []);
-        }
-      } catch (err) {
-        if (!ignore) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load threat reports. Please check your connection and try again."
-          );
-        }
-      } finally {
-        if (!ignore) {
-          setLoading(false);
-        }
-      }
-    };
-    fetchOnMount();
-    return () => {
-      ignore = true;
-    };
+    const timer = setTimeout(() => {
+      void fetchReports(search, category);
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedReport(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchReports(search, category);
+    void fetchReports(search, category);
   };
 
-  // Deterministic stable base upvotes based on report id hash
-  const getBaseUpvotes = (id: string) => {
-    let hash = 0;
-    for (let i = 0; i < id.length; i++) {
-      hash += id.charCodeAt(i);
+  const handleUpvote = async (e: React.MouseEvent, report: ScamReportItem) => {
+    e.stopPropagation();
+    if (upvotingId === report.id) return;
+
+    const alreadyUpvoted = upvotedIds.includes(report.id);
+    const direction = alreadyUpvoted ? "down" : "up";
+    setUpvotingId(report.id);
+
+    try {
+      const res = await fetch(`/api/fraudshield/complaints/${report.id}/upvote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ direction }),
+      });
+      const result = await res.json();
+      if (res.ok && result.success) {
+        const nextIds = alreadyUpvoted
+          ? upvotedIds.filter((x) => x !== report.id)
+          : [...upvotedIds, report.id];
+        setUpvotedIds(nextIds);
+        localStorage.setItem("fs-upvoted-ids", JSON.stringify(nextIds));
+
+        setReports((prev) =>
+          prev.map((item) =>
+            item.id === report.id ? { ...item, upvotes: result.data.upvotes } : item
+          )
+        );
+        setSelectedReport((prev) =>
+          prev && prev.id === report.id ? { ...prev, upvotes: result.data.upvotes } : prev
+        );
+      }
+    } finally {
+      setUpvotingId(null);
     }
-    return (hash % 24) + 6; // Stable number between 6 and 29
-  };
-
-  const handleUpvote = (e: React.MouseEvent, id: string) => {
-    e.stopPropagation(); // Avoid triggering card details inspection drawer
-
-    let nextUpvotes;
-    if (upvotedIds.includes(id)) {
-      nextUpvotes = upvotedIds.filter(x => x !== id);
-    } else {
-      nextUpvotes = [...upvotedIds, id];
-    }
-
-    setUpvotedIds(nextUpvotes);
-    localStorage.setItem("fs-upvoted-ids", JSON.stringify(nextUpvotes));
   };
 
   const handleCopyPayload = async (text: string, id: string) => {
@@ -171,273 +142,289 @@ export default function ThreatsPage() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  return (
-    <div className="min-h-screen bg-[#F8F6F0] py-12 px-4 relative">
-      <div className="mx-auto max-w-5xl relative z-10 animate-fade-in">
+  const totalSignals = reports.length;
+  const categoriesPresent = new Set(reports.map((r) => r.category).filter(Boolean)).size;
+  const countriesPresent = new Set(reports.map((r) => r.country).filter(Boolean)).size;
 
-        {/* Upper Title - concise, app-like */}
-        <div className="mb-6 text-center animate-fade-in">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-black tracking-tight">
-            Threat Feed
+  return (
+    <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-8">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-2">
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.02em] text-[var(--text)]">
+            Threat feed
           </h1>
-          <p className="text-black text-xs sm:text-sm font-medium mt-1">
-            Community reports and verified scam patterns.
+          <p className="text-base text-[var(--text-muted)] max-w-[54ch]">
+            Verified scam messages reported by the community. Upvote scams you’ve also received to help prioritize warnings.
           </p>
         </div>
+        <Link href="/report" className="btn-primary text-sm shrink-0">
+          Report a scam
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </header>
 
-        {/* Telemetry Metrics Panel Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 animate-scale-in">
-          <div className="card-editorial p-3.5 rounded-xl border border-[#E5E0D8] bg-white shadow-xs">
-            <div className="text-xs font-bold text-black mb-0.5">Total Reports</div>
-            <div className="text-xl font-extrabold text-black tracking-tight">{totalSignals}</div>
-          </div>
-          <div className="card-editorial p-3.5 rounded-xl border border-[#E5E0D8] bg-white shadow-xs">
-            <div className="text-xs font-bold text-black mb-0.5">Categories</div>
-            <div className="text-xl font-extrabold text-[#D97706] tracking-tight">{categoriesPresent}</div>
-          </div>
-          <div className="card-editorial p-3.5 rounded-xl border border-[#E5E0D8] bg-white shadow-xs">
-            <div className="text-xs font-bold text-black mb-0.5">Regions</div>
-            <div className="text-xl font-extrabold text-[#0A2417] tracking-tight">{countriesPresent}</div>
-          </div>
-          <div className="card-editorial p-3.5 rounded-xl border border-[#E5E0D8] bg-white shadow-xs">
-            <div className="text-xs font-bold text-black mb-0.5">Feed Status</div>
-            <div className="text-base font-extrabold text-[#166534] tracking-tight pt-0.5">LIVE</div>
+      <dl className="grid grid-cols-3 gap-4 p-5 rounded-[var(--radius-md)] bg-[var(--surface)]">
+        <div>
+          <dt className="text-sm text-[var(--text-muted)]">Matching reports</dt>
+          <dd className="font-[family-name:var(--font-display)] text-2xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+            {totalSignals}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-[var(--text-muted)]">Categories</dt>
+          <dd className="font-[family-name:var(--font-display)] text-2xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+            {categoriesPresent}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-[var(--text-muted)]">Countries</dt>
+          <dd className="font-[family-name:var(--font-display)] text-2xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+            {countriesPresent}
+          </dd>
+        </div>
+      </dl>
+
+      <form
+        onSubmit={handleSearchSubmit}
+        className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
+      >
+        <div className="md:col-span-6 space-y-1.5">
+          <label htmlFor="threat-search" className="block text-sm font-semibold text-[var(--text)]">
+            Search keywords or country
+          </label>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
+            <input
+              id="threat-search"
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="e.g. scholarship, parcel, Kenya"
+              className="field-input pl-10"
+            />
           </div>
         </div>
 
-        {/* Command Search Controls */}
-        <div className="card-editorial rounded-2xl p-3 sm:p-4 border border-[#E5E0D8] bg-white shadow-xs mb-6 animate-scale-in">
-          <form onSubmit={handleSearchSubmit} className="flex flex-col md:flex-row gap-2.5">
-
-            {/* Search Input field */}
-            <div className="flex-1 relative">
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search threats or keywords..."
-                className="w-full rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] pl-9 pr-3.5 py-2.5 text-xs sm:text-sm text-black placeholder:text-black/50 focus:border-[#0A2417] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0A2417]/10 transition-all font-medium"
-              />
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-black" />
-            </div>
-
-            {/* Dropdown filters */}
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <div className="relative min-w-[180px]">
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full appearance-none rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] px-3.5 py-2.5 pr-8 text-xs sm:text-sm text-black focus:border-[#0A2417] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0A2417]/10 transition-all font-semibold cursor-pointer"
-                >
-                  <option value="" className="bg-white text-black font-medium">All Categories</option>
-                  {categories.map((cat) => (
-                    <option key={cat} value={cat} className="bg-white text-black font-medium">
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-                <Filter className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-black" />
-              </div>
-
-              <button
-                type="submit"
-                className="btn-pine px-5 py-2.5 rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                Search
-              </button>
-            </div>
-
-          </form>
-        </div>
-
-        {/* Threat Listings Catalog */}
-        {loading ? (
-          <div className="card-editorial rounded-2xl border border-[#E5E0D8] bg-white p-12 text-center shadow-xs animate-scale-in">
-            <div className="flex justify-center mb-3">
-              <Loader2 className="h-7 w-7 text-[#0A2417] animate-spin" />
-            </div>
-            <h3 className="text-sm font-bold text-black mb-1">Loading reports...</h3>
-            <p className="text-black text-xs font-medium">Fetching verified community threat signals.</p>
-          </div>
-        ) : error ? (
-          <div className="p-6 text-center bg-[#FEF2F2] border border-[#FCA5A5] rounded-2xl shadow-xs animate-scale-in text-[#991B1B] text-xs">
-            <ShieldAlert className="h-7 w-7 text-[#DC2626] mx-auto mb-2" />
-            <h3 className="text-xs font-bold uppercase tracking-wider mb-1">Failed to load feed</h3>
-            <p className="text-xs text-black font-medium mb-3">{error}</p>
-            <button
-              onClick={() => fetchReports(search, category)}
-              className="px-4 py-2 rounded-xl border border-[#FCA5A5] bg-white hover:bg-[#FEF2F2] font-bold text-xs text-black"
+        <div className="md:col-span-4 space-y-1.5">
+          <label htmlFor="threat-category" className="block text-sm font-semibold text-[var(--text)]">
+            Category
+          </label>
+          <div className="relative">
+            <select
+              id="threat-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="field-input appearance-none pr-10 cursor-pointer"
             >
-              Retry
+              <option value="">All categories</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
+          </div>
+        </div>
+
+        <div className="md:col-span-2">
+          <button type="submit" className="btn-primary w-full text-sm">
+            Filter
+          </button>
+        </div>
+      </form>
+
+      {loading ? (
+        <div className="py-16 text-center space-y-2">
+          <Loader2 className="h-6 w-6 text-[var(--accent)] animate-spin mx-auto" aria-hidden="true" />
+          <p className="text-base text-[var(--text-muted)]">Loading threat reports…</p>
+        </div>
+      ) : error ? (
+        <div
+          role="alert"
+          className="p-6 rounded-[var(--radius-md)] bg-[var(--danger-surface)] border border-[var(--danger-line)] space-y-3"
+        >
+          <div className="flex items-center gap-2 font-semibold text-[var(--danger)]">
+            <AlertCircle className="h-5 w-5" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void fetchReports(search, category)}
+            className="btn-secondary text-sm"
+          >
+            Try again
+          </button>
+        </div>
+      ) : reports.length === 0 ? (
+        <div className="p-12 rounded-[var(--radius-md)] bg-[var(--surface)] text-center space-y-3">
+          <h2 className="text-lg font-semibold text-[var(--text)]">No matching reports</h2>
+          <p className="text-base text-[var(--text-muted)] max-w-[44ch] mx-auto">
+            Try clearing your filter or search terms, or report a new scam message to alert the community.
+          </p>
+          {(search || category) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setCategory("");
+                void fetchReports("", "");
+              }}
+              className="btn-secondary text-sm"
+            >
+              Reset filters
             </button>
-          </div>
-        ) : reports.length === 0 ? (
-          <div className="card-editorial rounded-2xl border border-[#E5E0D8] bg-white p-12 text-center shadow-xs animate-scale-in border-dashed">
-            <Database className="h-7 w-7 text-black mx-auto mb-2" />
-            <h3 className="text-sm font-bold text-black mb-1">No reports found</h3>
-            <p className="text-black text-xs font-medium leading-relaxed max-w-sm mx-auto">
-              No matching threats found. Try another search or category.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-scale-in">
-            {reports.map((report) => {
-              const isUpvoted = upvotedIds.includes(report.id);
-              const upvoteCount = getBaseUpvotes(report.id) + (isUpvoted ? 1 : 0);
-
-              return (
-                <div
-                  key={report.id}
-                  onClick={() => setSelectedReport(report)}
-                  className="card-editorial p-4 sm:p-5 rounded-2xl border border-[#E5E0D8] bg-white shadow-xs hover:border-black transition-all cursor-pointer flex flex-col justify-between group"
-                >
-                  <div>
-                    {/* Top card metadata */}
-                    <div className="flex items-center justify-between gap-2 mb-2.5 text-xs">
-                      <span className="px-2 py-0.5 rounded-full bg-[#FAF8F5] border border-[#E5E0D8] text-black font-bold text-[11px]">
-                        {report.category || "General"}
-                      </span>
-                      <span className="text-black font-bold flex items-center gap-1 text-[11px]">
-                        <Calendar className="h-3 w-3" />
-                        {new Date(report.createdAt).toLocaleDateString()}
-                      </span>
-                    </div>
-
-                    {/* Body text snippet */}
-                    <p className="text-black text-xs leading-relaxed line-clamp-3 mb-3 whitespace-pre-line bg-[#FAF8F5] p-3 rounded-xl border border-[#E5E0D8] font-medium">
-                      {report.reportedMessage}
-                    </p>
+          )}
+        </div>
+      ) : (
+        <div className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+          {reports.map((report) => {
+            const isUpvoted = upvotedIds.includes(report.id);
+            return (
+              <article
+                key={report.id}
+                className="py-5 sm:py-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+              >
+                <div className="space-y-2 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+                    <span className="font-semibold text-[var(--text)]">
+                      {report.category || "General scam"}
+                    </span>
+                    <span className="text-[var(--text-muted)] tabular-nums">
+                      {report.country || "Global"} —{" "}
+                      {new Date(report.createdAt).toLocaleDateString()}
+                    </span>
                   </div>
-
-                  {/* Bottom card details info row */}
-                  <div className="border-t border-[#E5E0D8] pt-2.5 flex items-center justify-between gap-3 text-xs">
-                    <div>
-                      {report.country && (
-                        <span className="text-black flex items-center gap-1 font-bold text-[11px]">
-                          <MapPin className="h-3.5 w-3.5 text-black shrink-0" />
-                          {report.country}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Upvote & Inspect Actions */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        onClick={(e) => handleUpvote(e, report.id)}
-                        className={`flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer ${isUpvoted
-                          ? "bg-[#FEF2F2] border-[#FCA5A5] text-[#991B1B]"
-                          : "bg-[#FAF8F5] border-[#E5E0D8] text-black hover:border-black hover:bg-white"
-                          }`}
-                        aria-label="Upvote report"
-                      >
-                        <Heart className={`h-3 w-3 ${isUpvoted ? "fill-[#DC2626] text-[#DC2626]" : "text-black"}`} />
-                        {upvoteCount}
-                      </button>
-
-                      <span className="text-[#0A2417] font-bold text-xs flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                        Inspect
-                        <ChevronRight className="h-3 w-3" />
-                      </span>
-                    </div>
+                  <p className="text-base text-[var(--text)] leading-relaxed line-clamp-3 max-w-[68ch]">
+                    “{report.reportedMessage}”
+                  </p>
+                  <div className="pt-1 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedReport(report)}
+                      className="inline-flex items-center min-h-[44px] text-sm font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                    >
+                      Read full message
+                    </button>
                   </div>
-
                 </div>
-              );
-            })}
-          </div>
-        )}
 
-      </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={(e) => void handleUpvote(e, report)}
+                    disabled={upvotingId === report.id}
+                    aria-pressed={isUpvoted}
+                    aria-label={isUpvoted ? "Remove confirmation vote" : "Confirm you saw this scam"}
+                    className={`inline-flex items-center gap-2 min-h-[44px] px-3.5 rounded-[var(--radius-sm)] border text-sm font-semibold tabular-nums transition-colors cursor-pointer ${
+                      isUpvoted
+                        ? "bg-[var(--accent)] border-[var(--accent)] text-[var(--text-on-ink)]"
+                        : "bg-[var(--bg)] border-[var(--line-strong)] text-[var(--text)] hover:bg-[var(--surface)]"
+                    }`}
+                  >
+                    <ThumbsUp className="h-4 w-4" aria-hidden="true" />
+                    <span>{report.upvotes ?? 0}</span>
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
-      {/* Inspector Drawer Panel */}
       {selectedReport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-fade-in" onClick={() => setSelectedReport(null)}>
-
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="report-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+          onClick={() => setSelectedReport(null)}
+        >
           <div
-            className="card-editorial w-full max-w-xl rounded-2xl border border-[#E5E0D8] bg-white shadow-2xl overflow-hidden animate-scale-in relative"
+            className="w-full max-w-xl rounded-[var(--radius-lg)] bg-[var(--bg)] border border-[var(--line)] overflow-hidden animate-reveal"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header Control */}
-            <div className="border-b border-[#E5E0D8] bg-[#FAF8F5] px-5 py-3.5 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <Terminal className="h-4 w-4 text-[#0A2417]" />
-                <span className="text-xs font-bold text-black">
-                  Report <code className="text-black ml-1 font-mono font-bold">#fs-{selectedReport.id.slice(0, 8)}</code>
-                </span>
-              </div>
-              <button
-                onClick={() => setSelectedReport(null)}
-                className="p-1 rounded-lg text-black hover:text-[#0A2417] hover:bg-[#FAF8F5] transition-all cursor-pointer"
-                aria-label="Close"
+            <div className="px-6 py-4 bg-[var(--surface)] border-b border-[var(--line)] flex items-center justify-between gap-4">
+              <h2
+                id="report-dialog-title"
+                className="text-base font-bold text-[var(--text)] font-[family-name:var(--font-mono)]"
               >
-                <X className="h-4 w-4" />
+                Report #fs-{selectedReport.id.slice(0, 8)}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSelectedReport(null)}
+                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
+                aria-label="Close report"
+              >
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="p-5 sm:p-6 space-y-4">
-
-              {/* Telemetry info cards */}
-              <div className="grid grid-cols-2 gap-2.5 text-xs">
-                <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-[#E5E0D8]">
-                  <div className="text-black font-bold mb-0.5 text-[11px]">Category</div>
-                  <div className="text-[#0A2417] font-bold text-xs">
+            <div className="p-6 space-y-5">
+              <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
+                <div>
+                  <dt className="text-[var(--text-muted)]">Category</dt>
+                  <dd className="font-semibold text-[var(--text)] mt-0.5">
                     {selectedReport.category || "General"}
-                  </div>
+                  </dd>
                 </div>
-                <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-[#E5E0D8]">
-                  <div className="text-black font-bold mb-0.5 text-[11px]">Location</div>
-                  <div className="text-black font-bold text-xs flex items-center gap-1">
-                    <Globe className="h-3.5 w-3.5 text-[#0A2417] shrink-0" />
+                <div>
+                  <dt className="text-[var(--text-muted)]">Region</dt>
+                  <dd className="font-semibold text-[var(--text)] mt-0.5">
                     {selectedReport.country || "Global"}
-                  </div>
+                  </dd>
                 </div>
+                <div>
+                  <dt className="text-[var(--text-muted)]">Logged</dt>
+                  <dd className="font-semibold text-[var(--text)] tabular-nums mt-0.5">
+                    {new Date(selectedReport.createdAt).toLocaleDateString()}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="p-4 rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--line)] text-base text-[var(--text)] leading-relaxed whitespace-pre-wrap max-h-64 overflow-y-auto select-all">
+                {selectedReport.reportedMessage}
               </div>
 
-              {/* Complete reported text payload */}
-              <div>
-                <div className="flex justify-between items-end mb-1.5 text-xs text-black font-bold">
-                  <span>Reported Text</span>
-                  <span>{new Date(selectedReport.createdAt).toLocaleDateString()}</span>
-                </div>
-                <div className="max-h-[260px] overflow-y-auto w-full rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] p-3 text-black text-xs leading-relaxed font-sans whitespace-pre-wrap select-all font-medium">
-                  {selectedReport.reportedMessage}
-                </div>
-              </div>
-
-              {/* Actions row inside drawer */}
-              <div className="pt-2 border-t border-[#E5E0D8] flex items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <button
-                  onClick={() => handleCopyPayload(selectedReport.reportedMessage, selectedReport.id)}
-                  className="btn-pine px-4 py-2 rounded-xl text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer"
+                  type="button"
+                  onClick={() =>
+                    void handleCopyPayload(selectedReport.reportedMessage, selectedReport.id)
+                  }
+                  className="btn-primary text-sm"
                 >
                   {copiedId === selectedReport.id ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-white animate-scale-in" />
-                      Copied
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                      Copied message
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy Message
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                      Copy message
                     </>
                   )}
                 </button>
-
                 <button
+                  type="button"
                   onClick={() => setSelectedReport(null)}
-                  className="px-4 py-2 rounded-xl bg-white text-black border-1.5 border-[#E5E0D8] hover:border-black hover:bg-[#FAF8F5] text-xs font-bold shadow-xs cursor-pointer transition-all"
+                  className="btn-secondary text-sm"
                 >
                   Close
                 </button>
               </div>
-
             </div>
-
           </div>
-
         </div>
       )}
-
     </div>
   );
 }

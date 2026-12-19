@@ -1,47 +1,46 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { Suspense, useState, useRef, useEffect, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import {
-  ShieldCheck,
   Loader2,
   ChevronDown,
   AlertCircle,
   UploadCloud,
-  Image as ImageIcon,
   X,
-  Zap,
   ScanText,
-  FileText,
+  ShieldCheck,
 } from "lucide-react";
 import { ScamAnalysis, MessageType, AnalyzeResponse } from "@/types/fraudshield";
 import ScamResultCard from "@/components/ScamResultCard";
 import { cn } from "@/lib/utils";
 
 const messageTypes: { value: MessageType | ""; label: string }[] = [
-  { value: "", label: "All Categories" },
-  { value: "job", label: "Job Offer" },
+  { value: "", label: "Detect automatically" },
+  { value: "job", label: "Job offer" },
   { value: "scholarship", label: "Scholarship" },
-  { value: "grant", label: "Grant / Award" },
+  { value: "grant", label: "Grant or award" },
   { value: "email", label: "Email" },
-  { value: "sms", label: "SMS / WhatsApp" },
-  { value: "investment", label: "Investment" },
+  { value: "sms", label: "SMS or WhatsApp" },
+  { value: "investment", label: "Investment or crypto" },
 ];
 
-const exampleTextMessages = [
-  {
-    label: "Scholarship text sample",
+const exampleTextMessages = {
+  scholarship: {
+    label: "Scholarship fee notice",
+    type: "scholarship" as MessageType,
     text: `Congratulations! You have been selected for a $15,000 international scholarship. To claim your award, please send a registration fee of $200 via Western Union to secure your slot. Act now — only 3 spots remaining! Reply with your full name, ID number, and bank details to: scholarshipoffice247@gmail.com`,
   },
-  {
-    label: "Job offer text sample",
+  job: {
+    label: "Remote job starter-kit scam",
+    type: "job" as MessageType,
     text: `URGENT HIRING: Remote Data Entry Clerk — Earn $500/day working from home. No experience needed. We will provide training. To start, purchase our starter kit for $150 and we will refund it on your first paycheck. WhatsApp us now: +1-555-0198. Limited positions available TODAY ONLY!`,
   },
-];
+};
 
-// SVG-based screenshot samples for immediate 1-click testing
-const samplePostalSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="380" viewBox="0 0 600 380" fill="#0f172a"><rect width="600" height="380" rx="16" fill="#0f172a"/><rect x="0" y="0" width="600" height="36" fill="#1e293b"/><text x="20" y="24" fill="#94a3b8" font-family="sans-serif" font-size="13" font-weight="bold">Messages · 9:41 AM</text><rect x="30" y="55" width="540" height="295" rx="12" fill="#1e293b" stroke="#334155" stroke-width="2"/><circle cx="60" cy="85" r="14" fill="#dc2626"/><text x="60" y="90" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">!</text><text x="85" y="90" fill="#f87171" font-family="sans-serif" font-size="15" font-weight="bold">URGENT: Postal Redelivery Notice</text><text x="50" y="130" fill="#f1f5f9" font-family="sans-serif" font-size="13" font-weight="bold">Tracking: #US-9400-11883-SUSPENDED</text><text x="50" y="160" fill="#cbd5e1" font-family="sans-serif" font-size="12">Your parcel cannot be dispatched due to an incomplete street address.</text><text x="50" y="185" fill="#cbd5e1" font-family="sans-serif" font-size="12">A mandatory redelivery processing fee of $1.99 must be settled within 24 hours.</text><rect x="50" y="210" width="500" height="42" rx="8" fill="#dc2626"/><text x="300" y="236" fill="#ffffff" font-family="sans-serif" font-size="13" font-weight="bold" text-anchor="middle">Pay Redelivery: http://usps-redelivery-tracking-secure.com</text><text x="50" y="285" fill="#94a3b8" font-family="sans-serif" font-size="11">Reply STOP to opt out. Automated dispatch notification system.</text></svg>`;
+const samplePostalSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="380" viewBox="0 0 600 380"><rect width="600" height="380" rx="16" fill="#0f172a"/><rect x="0" y="0" width="600" height="40" fill="#1e293b"/><text x="24" y="25" fill="#cbd5e1" font-family="sans-serif" font-size="14" font-weight="bold">Messages — 9:41 AM</text><rect x="28" y="58" width="544" height="294" rx="12" fill="#1e293b" stroke="#334155" stroke-width="2"/><text x="50" y="96" fill="#f87171" font-family="sans-serif" font-size="16" font-weight="bold">URGENT: Postal Redelivery Notice</text><text x="50" y="132" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold">Tracking: #US-9400-11883-SUSPENDED</text><text x="50" y="164" fill="#cbd5e1" font-family="sans-serif" font-size="13">Your parcel cannot be dispatched due to an incomplete street address.</text><text x="50" y="190" fill="#cbd5e1" font-family="sans-serif" font-size="13">A mandatory redelivery fee of $1.99 must be paid within 24 hours.</text><rect x="50" y="216" width="500" height="44" rx="8" fill="#b91c1c"/><text x="300" y="243" fill="#ffffff" font-family="sans-serif" font-size="13" font-weight="bold" text-anchor="middle">Pay Now: http://usps-redelivery-tracking-secure.com</text><text x="50" y="294" fill="#94a3b8" font-family="sans-serif" font-size="12">Automated dispatch alert. Reply STOP to opt out.</text></svg>`;
 
-const sampleCryptoSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="380" viewBox="0 0 600 380" fill="#0b1329"><rect width="600" height="380" rx="16" fill="#0b1329"/><rect x="0" y="0" width="600" height="36" fill="#132042"/><text x="20" y="24" fill="#64748b" font-family="sans-serif" font-size="13" font-weight="bold">Telegram Bot · 11:20 PM</text><rect x="30" y="55" width="540" height="295" rx="12" fill="#15264f" stroke="#1e3a8a" stroke-width="2"/><text x="50" y="92" fill="#facc15" font-family="sans-serif" font-size="17" font-weight="bold">VIP AUTOMATED CRYPTO ARBITRAGE BOT</text><text x="50" y="125" fill="#38bdf8" font-family="sans-serif" font-size="14" font-weight="bold">Guaranteed Return: 300% Weekly (Zero Risk)</text><text x="50" y="155" fill="#e2e8f0" font-family="sans-serif" font-size="12">Our quantum AI algorithm exploits cross-exchange liquidity spreads.</text><text x="50" y="180" fill="#e2e8f0" font-family="sans-serif" font-size="12">To activate VIP tier bot, deposit minimum 0.05 BTC ($3,200) to trading wallet.</text><text x="50" y="205" fill="#e2e8f0" font-family="sans-serif" font-size="12">Wallet Address: bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh</text><rect x="50" y="225" width="500" height="40" rx="8" fill="#eab308"/><text x="300" y="250" fill="#000000" font-family="sans-serif" font-size="13" font-weight="bold" text-anchor="middle">OFFER EXPIRES IN 02:45:10 - ACT NOW</text><text x="50" y="300" fill="#94a3b8" font-family="sans-serif" font-size="11">Telegram VIP Trading Network. Unregulated digital asset program.</text></svg>`;
+const sampleCryptoSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="380" viewBox="0 0 600 380"><rect width="600" height="380" rx="16" fill="#0f1e3d"/><rect x="0" y="0" width="600" height="40" fill="#163063"/><text x="24" y="25" fill="#dce6f5" font-family="sans-serif" font-size="14" font-weight="bold">Telegram Bot — 11:20 PM</text><rect x="28" y="58" width="544" height="294" rx="12" fill="#1d3c7a" stroke="#3b82f6" stroke-width="1.5"/><text x="50" y="96" fill="#ffffff" font-family="sans-serif" font-size="17" font-weight="bold">VIP AUTOMATED CRYPTO ARBITRAGE BOT</text><text x="50" y="128" fill="#7db9ff" font-family="sans-serif" font-size="14" font-weight="bold">Guaranteed Return: 300% Weekly (Zero Risk)</text><text x="50" y="160" fill="#f1f5f9" font-family="sans-serif" font-size="13">Activate VIP tier by depositing 0.05 BTC ($3,200) to trading wallet:</text><text x="50" y="188" fill="#ffffff" font-family="monospace" font-size="13">bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh</text><rect x="50" y="220" width="500" height="44" rx="8" fill="#b91c1c"/><text x="300" y="247" fill="#ffffff" font-family="sans-serif" font-size="13" font-weight="bold" text-anchor="middle">OFFER EXPIRES IN 02:45:10 — DEPOSIT NOW</text><text x="50" y="296" fill="#dce6f5" font-family="sans-serif" font-size="12">Telegram VIP Trading Network — Unregulated Program</text></svg>`;
 
 interface SelectedImageState {
   dataUrl: string;
@@ -51,7 +50,38 @@ interface SelectedImageState {
   fileSize: string;
 }
 
-export default function CheckPage() {
+async function rasterizeSvgToPng(svgContent: string): Promise<{ dataUrl: string; base64: string; sizeKb: number }> {
+  return new Promise((resolve, reject) => {
+    const svgBlob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new window.Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 600;
+      canvas.height = 380;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        reject(new Error("Canvas unavailable"));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, 600, 380);
+      URL.revokeObjectURL(url);
+      const dataUrl = canvas.toDataURL("image/png");
+      const base64 = dataUrl.split(",")[1] || "";
+      const sizeKb = Math.max(1, Math.round((base64.length * 3) / 4 / 1024));
+      resolve({ dataUrl, base64, sizeKb });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not render sample screenshot"));
+    };
+    img.src = url;
+  });
+}
+
+function ScannerWorkspace() {
+  const searchParams = useSearchParams();
   const [text, setText] = useState("");
   const [selectedType, setSelectedType] = useState<MessageType | "">("");
   const [selectedImage, setSelectedImage] = useState<SelectedImageState | null>(null);
@@ -65,39 +95,90 @@ export default function CheckPage() {
   const charCount = text.length;
   const isOverLimit = charCount > 10000;
 
-  // Process File to base64
-  const processImageFile = (file: File) => {
+  const processImageFile = useCallback((file: File) => {
     if (!file.type.startsWith("image/")) {
-      setError("Please upload an image file (PNG, JPG, or WebP).");
+      setError("Upload an image file (PNG, JPG, or WebP).");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      setError("Image size exceeds 10MB limit.");
+      setError("Image size must be under 10 MB.");
       return;
     }
 
     const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result as string;
-      const base64 = dataUrl.split(",")[1];
+    reader.onload = async () => {
+      const rawDataUrl = reader.result as string;
+      if (file.type === "image/svg+xml") {
+        try {
+          const svgText = await file.text();
+          const png = await rasterizeSvgToPng(svgText);
+          setSelectedImage({
+            dataUrl: png.dataUrl,
+            base64: png.base64,
+            mimeType: "image/png",
+            fileName: file.name.replace(/\.svg$/i, ".png"),
+            fileSize: `${png.sizeKb} KB`,
+          });
+          setError(null);
+        } catch {
+          setError("Could not process SVG image. Upload a PNG, JPG, or WebP screenshot.");
+        }
+        return;
+      }
+
+      const base64 = rawDataUrl.split(",")[1] || "";
       setSelectedImage({
-        dataUrl,
+        dataUrl: rawDataUrl,
         base64,
-        mimeType: file.type || "image/jpeg",
+        mimeType: file.type === "image/jpg" ? "image/jpeg" : file.type || "image/png",
         fileName: file.name,
-        fileSize: `${Math.round(file.size / 1024)} KB`,
+        fileSize: `${Math.max(1, Math.round(file.size / 1024))} KB`,
       });
       setError(null);
     };
     reader.readAsDataURL(file);
-  };
+  }, []);
 
-  // Clipboard Paste (Ctrl+V) listener
+  const loadSampleImage = useCallback(async (title: string, svgContent: string, type: MessageType) => {
+    try {
+      const png = await rasterizeSvgToPng(svgContent);
+      setSelectedImage({
+        dataUrl: png.dataUrl,
+        base64: png.base64,
+        mimeType: "image/png",
+        fileName: `${title.toLowerCase().replace(/\s+/g, "_")}.png`,
+        fileSize: `${png.sizeKb} KB`,
+      });
+      setSelectedType(type);
+      setError(null);
+    } catch {
+      setError("Could not load sample screenshot.");
+    }
+  }, []);
+
+  useEffect(() => {
+    const sample = searchParams.get("sample");
+    if (!sample) return;
+    const timer = setTimeout(() => {
+      if (sample === "job") {
+        setText(exampleTextMessages.job.text);
+        setSelectedType("job");
+      } else if (sample === "scholarship") {
+        setText(exampleTextMessages.scholarship.text);
+        setSelectedType("scholarship");
+      } else if (sample === "postal") {
+        void loadSampleImage("Postal SMS Notice", samplePostalSvg, "sms");
+      } else if (sample === "crypto") {
+        void loadSampleImage("Crypto Bot Flyer", sampleCryptoSvg, "investment");
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [searchParams, loadSampleImage]);
+
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
       if (!items) return;
-
       for (let i = 0; i < items.length; i++) {
         if (items[i].type.startsWith("image/")) {
           const file = items[i].getAsFile();
@@ -108,60 +189,22 @@ export default function CheckPage() {
         }
       }
     };
-
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
-  }, []);
+  }, [processImageFile]);
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = () => {
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      processImageFile(file);
-    }
-  };
-
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      processImageFile(file);
-    }
-  };
-
-  const loadSampleImage = (title: string, svgContent: string) => {
-    const base64 = btoa(unescape(encodeURIComponent(svgContent)));
-    const dataUrl = `data:image/svg+xml;base64,${base64}`;
-    setSelectedImage({
-      dataUrl,
-      base64,
-      mimeType: "image/svg+xml",
-      fileName: `${title.toLowerCase().replace(/\s+/g, "_")}.svg`,
-      fileSize: "4 KB",
-    });
-    setError(null);
-  };
-
-  const handleAnalyze = async () => {
+  const handleAnalyze = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     const hasImage = Boolean(selectedImage);
-    const hasText = Boolean(text.trim().length >= 10);
+    const hasText = text.trim().length >= 10;
 
     if (!hasImage && !hasText) {
-      setError("Please attach an image screenshot or enter at least 10 characters.");
+      setError("Upload a screenshot or enter at least 10 characters of text.");
       return;
     }
 
     if (isOverLimit) {
-      setError("Text exceeds 10,000 characters.");
+      setError("Keep your text under 10,000 characters.");
       return;
     }
 
@@ -183,18 +226,15 @@ export default function CheckPage() {
 
       const data: AnalyzeResponse = await res.json();
 
-      if (!data.success || !data.data) {
-        setError(data.error ?? "Analysis could not be completed. Please try again.");
+      if (!res.ok || !data.success || !data.data) {
+        setError(data.error ?? "Analysis could not be completed. Try again.");
         return;
       }
 
-      // Attach image preview to result card if image was scanned
-      const enrichedResult = {
+      setResult({
         ...data.data,
         image_preview: selectedImage?.dataUrl,
-      };
-
-      setResult(enrichedResult);
+      });
 
       setTimeout(() => {
         document.getElementById("results-section")?.scrollIntoView({
@@ -203,7 +243,7 @@ export default function CheckPage() {
         });
       }, 100);
     } catch {
-      setError("Connection failure. Unable to contact scanner engine.");
+      setError("Could not reach the FraudShield scanner. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -215,262 +255,280 @@ export default function CheckPage() {
     setText("");
     setSelectedImage(null);
     setSelectedType("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const isSubmitDisabled = loading || (!selectedImage && (!text.trim() || text.trim().length < 10)) || isOverLimit;
+  const isSubmitDisabled =
+    loading || (!selectedImage && text.trim().length < 10) || isOverLimit;
 
   return (
-    <div className="min-h-screen bg-[#F8F6F0] py-10 px-4">
-      <div className="mx-auto max-w-3xl">
-        {/* Header - concise, app-like */}
-        <div className="mb-6 text-center animate-fade-in space-y-1.5">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-black tracking-tight">
-            Scam Scanner
-          </h1>
-          <p className="text-black text-xs sm:text-sm font-medium">
-            Upload screenshot or paste message to detect fraud patterns.
-          </p>
+    <div className="mx-auto max-w-3xl px-4 sm:px-6 py-12 sm:py-16 space-y-8">
+      <header className="space-y-2">
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.02em] text-[var(--text)]">
+          Scam scanner
+        </h1>
+        <p className="text-base text-[var(--text-muted)] max-w-[58ch]">
+          Paste a message or drop a screenshot. FraudShield checks fee demands, spoofed domains, and verified community reports.
+        </p>
+      </header>
 
-          {/* Adaptive Learning Telemetry Pill */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0A2417]/10 border border-[#0A2417]/25 text-xs font-bold text-[#0A2417]">
-            <Zap className="h-3.5 w-3.5" />
-            <span>Adaptive Threat Memory Active — Each scan trains the network</span>
-          </div>
-        </div>
-
-        <div className="card-editorial rounded-2xl p-5 sm:p-7 bg-white border border-[#E5E0D8] shadow-xs animate-scale-in space-y-5">
-          {/* Category Selector */}
-          <div>
-            <label className="block text-xs font-bold text-black mb-1.5">
-              Category
+      <form
+        onSubmit={handleAnalyze}
+        className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-8 space-y-6"
+      >
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <label htmlFor="screenshot-input" className="text-sm font-semibold text-[var(--text)]">
+              Screenshot or flyer (optional)
             </label>
-            <div className="relative">
-              <select
-                value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value as MessageType)}
-                className="w-full appearance-none rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm text-black focus:border-[#0A2417] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0A2417]/10 transition-all font-semibold cursor-pointer"
-              >
-                {messageTypes.map((type) => (
-                  <option key={type.value} value={type.value} className="bg-white text-black font-medium">
-                    {type.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-black" />
-            </div>
+            <span className="text-xs text-[var(--text-muted)]">PNG, JPG, WebP up to 10 MB</span>
           </div>
 
-          {/* Image Screenshot Upload & Drag-and-Drop Zone */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-bold text-black flex items-center gap-1.5">
-                <ImageIcon className="h-3.5 w-3.5 text-[#0A2417]" />
-                Screenshot / Image (Vision & OCR)
-              </label>
-              <span className="text-[11px] font-bold text-black">
-                PNG, JPG, WebP (up to 10MB)
+          <input
+            id="screenshot-input"
+            type="file"
+            ref={fileInputRef}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) processImageFile(file);
+            }}
+            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            className="sr-only"
+          />
+
+          {selectedImage ? (
+            <div className="p-3.5 rounded-[var(--radius-md)] border border-[var(--line-strong)] bg-[var(--bg)] flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="h-14 w-16 rounded-[var(--radius-sm)] overflow-hidden border border-[var(--line)] bg-[var(--surface)] shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={selectedImage.dataUrl}
+                    alt="Attached screenshot preview"
+                    width={64}
+                    height={56}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[var(--text)] truncate">
+                    {selectedImage.fileName}
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
+                    {selectedImage.fileSize}, ready for text and visual scan
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedImage(null);
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }}
+                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--line-strong)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer shrink-0"
+                aria-label="Remove attached image"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                const file = e.dataTransfer.files?.[0];
+                if (file) processImageFile(file);
+              }}
+              onClick={() => fileInputRef.current?.click()}
+              className={cn(
+                "w-full min-h-[116px] p-5 rounded-[var(--radius-md)] border border-dashed text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-1.5",
+                isDragging
+                  ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+                  : "border-[var(--line-strong)] bg-[var(--bg)] hover:border-[var(--accent)]"
+              )}
+            >
+              <UploadCloud className="h-5 w-5 text-[var(--text-muted)]" aria-hidden="true" />
+              <span className="text-sm font-semibold text-[var(--text)]">
+                Choose a screenshot, drag it here, or press Ctrl+V
               </span>
-            </div>
+              <span className="text-xs text-[var(--text-muted)]">
+                Extracts text, payment links, and spoofed seals automatically.
+              </span>
+            </button>
+          )}
+        </div>
 
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileInputChange}
-              accept="image/*"
-              className="hidden"
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <label htmlFor="message-text" className="text-sm font-semibold text-[var(--text)]">
+              {selectedImage ? "Extra notes (optional)" : "Message text"}
+            </label>
+            <span
+              className={cn(
+                "text-xs tabular-nums",
+                isOverLimit ? "text-[var(--danger)] font-semibold" : "text-[var(--text-muted)]"
+              )}
+            >
+              {charCount.toLocaleString()} / 10,000
+            </span>
+          </div>
+          <textarea
+            id="message-text"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (error) setError(null);
+            }}
+            rows={5}
+            placeholder={
+              selectedImage
+                ? "Add context about who sent this screenshot..."
+                : "Paste the SMS, WhatsApp message, email, or offer here..."
+            }
+            className="field-input resize-y min-h-[136px]"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label htmlFor="message-category" className="block text-sm font-semibold text-[var(--text)]">
+            Message type
+          </label>
+          <div className="relative">
+            <select
+              id="message-category"
+              value={selectedType}
+              onChange={(e) => setSelectedType(e.target.value as MessageType | "")}
+              className="field-input appearance-none pr-10 cursor-pointer"
+            >
+              {messageTypes.map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]"
+              aria-hidden="true"
             />
+          </div>
+        </div>
 
-            {selectedImage ? (
-              /* Image Attached Preview Card */
-              <div className="relative p-3 rounded-xl border border-[#0A2417] bg-[#0A2417]/5 flex items-center justify-between gap-3 animate-fade-in">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-14 w-14 rounded-lg overflow-hidden border border-[#E5E0D8] bg-white shrink-0">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={selectedImage.dataUrl}
-                      alt="Attached screenshot preview"
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-black truncate">
-                      {selectedImage.fileName}
-                    </p>
-                    <p className="text-[11px] text-black font-semibold mt-0.5">
-                      {selectedImage.fileSize} • Vision & OCR Ready
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedImage(null);
-                    if (fileInputRef.current) fileInputRef.current.value = "";
-                  }}
-                  className="p-1.5 rounded-lg border border-[#E5E0D8] bg-white hover:bg-[#FAF8F5] text-black transition-all cursor-pointer"
-                  title="Remove image"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            ) : (
-              /* Dropzone */
-              <div
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={cn(
-                  "p-5 rounded-xl border-2 border-dashed text-center cursor-pointer transition-all",
-                  isDragging
-                    ? "border-[#0A2417] bg-[#0A2417]/5"
-                    : "border-[#E5E0D8] bg-[#FAF8F5] hover:border-[#0A2417] hover:bg-white"
-                )}
+        {!text && !selectedImage && (
+          <div className="space-y-2.5 pt-1">
+            <p className="text-sm font-medium text-[var(--text-muted)]">
+              Try a real scam example:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void loadSampleImage("Postal SMS Notice", samplePostalSvg, "sms")}
+                className="btn-secondary text-sm py-2 px-3.5"
               >
-                <div className="flex justify-center mb-2">
-                  <UploadCloud className="h-6 w-6 text-[#0A2417]" />
-                </div>
-                <p className="text-xs font-bold text-black">
-                  Click to upload screenshot, drag and drop, or press <kbd className="px-1.5 py-0.5 bg-white border border-[#E5E0D8] rounded font-mono text-[10px]">Ctrl+V</kbd>
-                </p>
-                <p className="text-[11px] text-black font-medium mt-1">
-                  Recognizes text, fake seals, spoofed domains, and visual fraud cues.
-                </p>
-              </div>
-            )}
+                Postal SMS screenshot
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadSampleImage("Crypto Bot Flyer", sampleCryptoSvg, "investment")}
+                className="btn-secondary text-sm py-2 px-3.5"
+              >
+                Crypto bot screenshot
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setText(exampleTextMessages.job.text);
+                  setSelectedType("job");
+                }}
+                className="btn-secondary text-sm py-2 px-3.5"
+              >
+                Job offer text
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setText(exampleTextMessages.scholarship.text);
+                  setSelectedType("scholarship");
+                }}
+                className="btn-secondary text-sm py-2 px-3.5"
+              >
+                Scholarship text
+              </button>
+            </div>
           </div>
+        )}
 
-          {/* Message Content Input */}
-          <div>
-            <div className="flex justify-between items-end mb-1.5">
-              <label className="text-xs font-bold text-black flex items-center gap-1.5">
-                <FileText className="h-3.5 w-3.5 text-[#0A2417]" />
-                {selectedImage ? "Accompanying Notes (Optional)" : "Message Content"}
-              </label>
-              <div className={cn("text-xs font-bold", isOverLimit ? "text-[#DC2626]" : "text-black")}>
-                {charCount.toLocaleString()} / 10,000
-              </div>
-            </div>
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={
-                selectedImage
-                  ? "Add any notes or context about this screenshot (optional)..."
-                  : "Paste suspicious email, SMS, or job offer here..."
-              }
-              className="min-h-[140px] w-full rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] p-3.5 text-black text-xs sm:text-sm placeholder:text-black/50 focus:border-[#0A2417] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0A2417]/10 transition-all leading-relaxed font-sans resize-y font-medium"
-            />
-          </div>
-
-          {/* Error Message */}
-          {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] p-3 text-xs text-[#991B1B] shadow-2xs animate-scale-in">
-              <AlertCircle className="h-4 w-4 shrink-0 text-[#DC2626] mt-0.5" />
-              <p className="font-semibold">{error}</p>
-            </div>
-          )}
-
-          {/* Quick Samples Section */}
-          {!text && !selectedImage && (
-            <div className="space-y-2 pt-1 border-t border-[#E5E0D8]">
-              <div className="text-xs font-bold text-black">
-                Quick test samples:
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {/* Image samples */}
-                <button
-                  type="button"
-                  onClick={() => loadSampleImage("Fake SMS Notice", samplePostalSvg)}
-                  className="rounded-xl border border-[#0A2417]/30 bg-[#0A2417]/5 px-3 py-1.5 text-xs font-bold text-[#0A2417] hover:bg-[#0A2417]/10 transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
-                >
-                  <ImageIcon className="h-3.5 w-3.5" />
-                  Postal SMS Screenshot
-                </button>
-                <button
-                  type="button"
-                  onClick={() => loadSampleImage("Crypto Scam Flyer", sampleCryptoSvg)}
-                  className="rounded-xl border border-[#0A2417]/30 bg-[#0A2417]/5 px-3 py-1.5 text-xs font-bold text-[#0A2417] hover:bg-[#0A2417]/10 transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
-                >
-                  <ImageIcon className="h-3.5 w-3.5" />
-                  Crypto Bot Screenshot
-                </button>
-
-                {/* Text samples */}
-                {exampleTextMessages.map((msg) => (
-                  <button
-                    key={msg.label}
-                    type="button"
-                    onClick={() => setText(msg.text)}
-                    className="rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] px-3 py-1.5 text-xs font-bold text-black hover:bg-white hover:border-[#0A2417] transition-all cursor-pointer shadow-2xs flex items-center gap-1.5"
-                  >
-                    <FileText className="h-3 w-3 text-black" />
-                    {msg.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Action Button */}
-          <button
-            onClick={handleAnalyze}
-            disabled={isSubmitDisabled}
-            className="w-full flex items-center justify-center gap-2 rounded-xl btn-pine py-3.5 text-xs font-bold shadow-xs disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 p-4 rounded-[var(--radius-sm)] bg-[var(--danger-surface)] border border-[var(--danger-line)] text-sm font-medium text-[var(--danger)]"
           >
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {selectedImage ? "Recognizing Image & Scanning Patterns..." : "Scanning Message Patterns..."}
-              </>
-            ) : (
-              <>
-                {selectedImage ? (
-                  <>
-                    <ScanText className="h-4 w-4" />
-                    Scan Image {text.trim() ? "& Notes" : ""}
-                  </>
-                ) : (
-                  <>
-                    <ShieldCheck className="h-4 w-4" />
-                    Scan Message
-                  </>
-                )}
-              </>
-            )}
-          </button>
-        </div>
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
 
-        {/* Results Section */}
-        <div id="results-section" className="mt-8 scroll-mt-24">
-          {result && !loading && (
-            <ScamResultCard result={result} onReset={handleReset} />
+        <button
+          type="submit"
+          disabled={isSubmitDisabled}
+          className="btn-primary w-full"
+        >
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              {selectedImage ? "Reading screenshot and checking patterns…" : "Checking message patterns…"}
+            </>
+          ) : selectedImage ? (
+            <>
+              <ScanText className="h-4 w-4" aria-hidden="true" />
+              Check screenshot{text.trim() ? " and notes" : ""}
+            </>
+          ) : (
+            <>
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              Check this message
+            </>
           )}
+        </button>
+      </form>
 
-          {loading && (
-            <div className="card-editorial rounded-2xl border border-[#E5E0D8] bg-white p-10 text-center shadow-xs animate-scale-in">
-              <div className="flex justify-center mb-3">
-                <Loader2 className="h-8 w-8 text-[#0A2417] animate-spin" />
-              </div>
-              <h3 className="text-sm font-bold text-black mb-1">
-                {selectedImage ? "Recognizing visual content & OCR text..." : "Scanning for scam patterns..."}
-              </h3>
-              <p className="text-black text-xs font-medium max-w-sm mx-auto">
-                Correlating with adaptive threat memory, evaluating fee demands, domain validity, and visual badges.
-              </p>
-            </div>
-          )}
-        </div>
+      <div id="results-section" className="scroll-mt-24">
+        {loading && (
+          <div className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--bg)] p-10 text-center space-y-3">
+            <Loader2 className="h-6 w-6 text-[var(--accent)] animate-spin mx-auto" aria-hidden="true" />
+            <h2 className="text-lg font-semibold text-[var(--text)]">
+              {selectedImage ? "Reading your screenshot…" : "Analyzing your message…"}
+            </h2>
+            <p className="text-sm text-[var(--text-muted)] max-w-[46ch] mx-auto">
+              Checking fee demands, sender channels, web records, and prior community reports.
+            </p>
+          </div>
+        )}
 
-        {/* Disclaimer Info */}
-        <div className="mt-8 text-center text-black font-medium text-xs px-4">
-          <p className="max-w-xl mx-auto leading-relaxed">
-            Educational security tool. Always verify financial or employment requests through official channels.
-          </p>
-        </div>
+        {result && !loading && (
+          <ScamResultCard result={result} onReset={handleReset} />
+        )}
       </div>
     </div>
+  );
+}
+
+export default function CheckPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-3xl px-4 sm:px-6 py-16 text-base text-[var(--text-muted)]">
+          Loading scanner…
+        </div>
+      }
+    >
+      <ScannerWorkspace />
+    </Suspense>
   );
 }

@@ -1,166 +1,285 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  Briefcase,
-  GraduationCap,
-  Link2Off,
-  DollarSign,
-  SearchCheck,
-  Building2,
-  FileWarning,
-  Database,
-  Flag,
-} from "lucide-react";
+import Image from "next/image";
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
+import { prisma } from "@/lib/db";
+import FraudShieldLogo from "@/components/FraudShieldLogo";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "FraudShield — Scam Detection & Security Verification",
-  description: "Verify suspicious messages, offers, and links. Detect fraud instantly.",
+  title: "FraudShield — Scam Verification by Domari Labs",
+  description:
+    "Check suspicious messages, links, and screenshots before you reply or pay. Built by Domari Labs in Kigali, Rwanda.",
 };
 
-const appModules = [
+const campaignFlyers = [
   {
-    title: "Scanner",
-    badge: "Core Tool",
-    desc: "Paste messages, emails, or offers to detect scam patterns.",
-    href: "/check",
-    cta: "Open Scanner",
-    icon: SearchCheck,
+    id: "fake-job",
+    href: "/check?sample=job",
+    image: "/images/flyer-fake-job.jpg",
+    imageAlt: "Charcoal work briefcase with a chrome fishing hook lifting an envelope inside",
+    headline: "A real job never bills you first.",
+    subline: "Starter-kit charges and WhatsApp onboarding are advance-fee scams.",
+    action: "Test job sample",
+    surface: "dark" as const,
+    bgClass: "bg-[var(--surface-ink)]",
   },
   {
-    title: "Threat Feed",
-    badge: "Database",
-    desc: "Browse reported scam templates and verified threats.",
-    href: "/threats",
-    cta: "View Threats",
-    icon: Database,
+    id: "phishing-sms",
+    href: "/check?sample=postal",
+    image: "/images/flyer-phishing-sms.jpg",
+    imageAlt: "Smartphone beside a miniature delivery parcel resting on a steel mousetrap",
+    headline: "That $1.99 parcel fee is a trap.",
+    subline: "Fake courier links harvest bank cards and one-time passcodes.",
+    action: "Test SMS screenshot",
+    surface: "light" as const,
+    bgClass: "bg-[var(--surface-raised)]",
   },
   {
-    title: "Report Scam",
-    badge: "Dispatch",
-    desc: "Submit suspicious messages to help protect others.",
-    href: "/report",
-    cta: "Report Message",
-    icon: Flag,
+    id: "screenshot-scan",
+    href: "/check?sample=crypto",
+    image: "/images/flyer-screenshot-scan.jpg",
+    imageAlt: "Crystal shield lens resting over a printed notice, revealing a hidden crimson wax seal",
+    headline: "Don’t retype it. Drop the screenshot.",
+    subline: "Vision OCR reads chat captures, spoofed logos, and wallet demands.",
+    action: "Test crypto flyer",
+    surface: "dark" as const,
+    bgClass: "bg-[var(--surface-ink-deep)]",
   },
 ];
 
-const categories = [
-  { icon: Briefcase, label: "Fake Jobs", desc: "Upfront fees and fake remote roles" },
-  { icon: GraduationCap, label: "Scholarships", desc: "Advance registration charges" },
-  { icon: Link2Off, label: "Phishing", desc: "Credential and password theft links" },
-  { icon: Building2, label: "Fake Grants", desc: "Unsolicited fund and fee requests" },
-  { icon: DollarSign, label: "Investments", desc: "Unrealistic return schemes" },
-  { icon: FileWarning, label: "SMS & Messaging", desc: "Urgent payment and account alerts" },
-];
+export default async function HomePage() {
+  const [totalScans, totalReports, imageScans, recentReports] = await Promise.all([
+    prisma.scamCheck.count().catch(() => 0),
+    prisma.scamReport.count().catch(() => 0),
+    prisma.scamCheck.count({ where: { hasImage: true } }).catch(() => 0),
+    prisma.scamReport
+      .findMany({
+        orderBy: { createdAt: "desc" },
+        take: 4,
+        select: {
+          id: true,
+          reportedMessage: true,
+          category: true,
+          country: true,
+          upvotes: true,
+          createdAt: true,
+        },
+      })
+      .catch(() => []),
+  ]);
 
-export default function HomePage() {
   return (
-    <div className="bg-[#F8F6F0] min-h-screen py-10 px-4 sm:px-6">
-      <div className="mx-auto max-w-5xl space-y-10 animate-fade-in">
+    <div className="bg-[var(--bg)]">
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-12 pb-16 sm:pt-20 sm:pb-24">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div className="lg:col-span-7 space-y-6">
+            <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-[-0.025em] leading-[1.06] text-[var(--text)]">
+              Check any message{" "}
+              <span className="ink-slab">before you pay.</span>
+            </h1>
 
-        {/* App Hero Header - concise, minimal words */}
-        <div className="text-center max-w-2xl mx-auto pt-8 space-y-3">
-          <h1 className="text-3xl sm:text-5xl font-extrabold text-black tracking-tight leading-tight">
-            Verify messages before you trust.
-          </h1>
-          <p className="text-black text-xs sm:text-sm font-medium max-w-md mx-auto">
-            Detect fake jobs, phishing links, and scam messages instantly.
-          </p>
+            <p className="text-lg text-[var(--text-muted)] leading-relaxed max-w-[50ch]">
+              Paste a job offer, scholarship notice, link, or upload a screenshot. FraudShield extracts the text, checks known scam patterns, and explains the risk in plain language.
+            </p>
 
-          <div className="flex items-center justify-center gap-2.5 pt-2">
-            <Link
-              href="/check"
-              className="px-5 py-2.5 rounded-xl btn-pine text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              Start Scan
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-            <Link
-              href="/threats"
-              className="px-5 py-2.5 rounded-xl bg-white text-black border-1.5 border-[#E5E0D8] hover:border-black hover:bg-[#FAF8F5] text-xs font-bold shadow-xs cursor-pointer transition-all"
-            >
-              Threat Feed
-            </Link>
-          </div>
-        </div>
-
-        {/* Main App Modules (3 Compact Cards like inspiration UI) */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-scale-in">
-          {appModules.map((mod) => (
-            <div
-              key={mod.title}
-              className="card-editorial p-5 rounded-2xl bg-white border border-[#E5E0D8] hover:border-black flex flex-col justify-between space-y-4 shadow-xs"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="h-8 w-8 rounded-lg bg-[#FAF8F5] border border-[#E5E0D8] flex items-center justify-center text-[#0A2417]">
-                    <mod.icon className="h-4 w-4" />
-                  </div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#FAF8F5] border border-[#E5E0D8] text-black">
-                    {mod.badge}
-                  </span>
-                </div>
-                <div>
-                  <h3 className="text-base font-extrabold text-black tracking-tight">{mod.title}</h3>
-                  <p className="text-xs text-black font-medium leading-relaxed mt-1">
-                    {mod.desc}
-                  </p>
-                </div>
-              </div>
-
+            <div className="flex flex-wrap items-center gap-4 pt-2">
+              <Link href="/check" className="btn-primary px-6">
+                Scan a message or screenshot
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
               <Link
-                href={mod.href}
-                className="w-full inline-flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#FAF8F5] hover:bg-white border border-[#E5E0D8] hover:border-black text-xs font-bold text-black transition-all group"
+                href="/threats"
+                className="inline-flex items-center min-h-[44px] px-2 text-[0.9375rem] font-semibold text-[var(--text)] underline underline-offset-4 decoration-[var(--line-strong)] hover:decoration-[var(--text)] transition-colors cursor-pointer"
               >
-                <span>{mod.cta}</span>
-                <ArrowRight className="h-3.5 w-3.5 text-black group-hover:translate-x-0.5 transition-transform" />
+                Browse recent scam reports
               </Link>
             </div>
-          ))}
-        </div>
 
-        {/* Categories Grid - Compact App Grid */}
-        <div className="card-editorial p-6 rounded-2xl bg-white border border-[#E5E0D8] space-y-4 shadow-xs">
-          <div className="flex items-center justify-between border-b border-[#E5E0D8] pb-3">
-            <h2 className="text-sm font-extrabold text-black uppercase tracking-wider">Detection Categories</h2>
-            <span className="text-[11px] font-bold text-black">6 Vectors</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {categories.map((cat) => (
-              <div
-                key={cat.label}
-                className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E5E0D8] hover:border-black transition-all flex items-start gap-3"
-              >
-                <div className="h-8 w-8 rounded-lg bg-white border border-[#E5E0D8] flex items-center justify-center text-[#0A2417] shrink-0 mt-0.5">
-                  <cat.icon className="h-4 w-4" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-black">{cat.label}</h4>
-                  <p className="text-[11px] text-black font-medium leading-normal mt-0.5">{cat.desc}</p>
-                </div>
+            <dl className="grid grid-cols-3 gap-6 pt-6 max-w-md">
+              <div>
+                <dt className="text-sm text-[var(--text-muted)]">Checks run</dt>
+                <dd className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+                  {totalScans}
+                </dd>
               </div>
-            ))}
+              <div>
+                <dt className="text-sm text-[var(--text-muted)]">Reports logged</dt>
+                <dd className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+                  {totalReports}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm text-[var(--text-muted)]">Image scans</dt>
+                <dd className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+                  {imageScans}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <figure className="lg:col-span-5">
+            <div className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface)]">
+              <Image
+                src="/images/hero-shield.jpg"
+                alt="Domari Navy geometric metal and glass shield deflecting a crimson phishing hook"
+                width={1200}
+                height={900}
+                priority
+                className="w-full h-auto block object-cover"
+              />
+            </div>
+            <figcaption className="mt-3 text-sm text-[var(--text-muted)]">
+              FraudShield — built by Domari Labs in Kigali, Rwanda.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section className="bg-[var(--surface)] py-16 sm:py-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
+          <div className="max-w-[58ch] space-y-2">
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.02em] leading-[1.1] text-[var(--text)]">
+              Three scams we catch every week
+            </h2>
+            <p className="text-base text-[var(--text-muted)] leading-relaxed">
+              Select any poster to load a real example straight into the scanner and see how FraudShield breaks it down.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {campaignFlyers.map((flyer) => {
+              const isDark = flyer.surface === "dark";
+              return (
+                <Link
+                  key={flyer.id}
+                  href={flyer.href}
+                  className={`group relative block aspect-[3/4] overflow-hidden rounded-[var(--radius-lg)] ${flyer.bgClass} cursor-pointer ${isDark ? "on-ink" : ""}`}
+                >
+                  <Image
+                    src={flyer.image}
+                    alt={flyer.imageAlt}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                  />
+
+                  <div className="relative z-10 h-full flex flex-col justify-between p-6 sm:p-7">
+                    <div className="space-y-2 max-w-[26ch]">
+                      <h3
+                        className={`text-2xl font-bold tracking-tight leading-[1.12] ${
+                          isDark ? "text-[var(--text-on-ink)]" : "text-[var(--text)]"
+                        }`}
+                      >
+                        {flyer.headline}
+                      </h3>
+                      <p
+                        className={`text-sm leading-snug ${
+                          isDark ? "text-[var(--text-on-ink-muted)]" : "text-[var(--text-muted)]"
+                        }`}
+                      >
+                        {flyer.subline}
+                      </p>
+                    </div>
+
+                    <div
+                      className={`flex items-center justify-between gap-2 pt-3 text-sm font-semibold ${
+                        isDark ? "text-[var(--text-on-ink)]" : "text-[var(--text)]"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <FraudShieldLogo
+                          className={`h-4 w-4 ${
+                            isDark ? "text-[var(--text-on-ink)]" : "text-[var(--accent)]"
+                          }`}
+                        />
+                        FraudShield
+                      </span>
+                      <span className="inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                        {flyer.action}
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
+      </section>
 
-        {/* Bottom Banner - Concise utility prompt */}
-        <div className="rounded-2xl bg-[#0A2417] p-6 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
-          <div className="text-center sm:text-left space-y-1">
-            <h3 className="text-base font-extrabold tracking-tight">Have a suspicious message right now?</h3>
-            <p className="text-xs text-white/90 font-medium">Paste the text into the scanner for instant analysis.</p>
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+          <div className="lg:col-span-4 space-y-3">
+            <h2 className="text-3xl font-bold tracking-[-0.02em] leading-[1.12] text-[var(--text)]">
+              Reported by people like you
+            </h2>
+            <p className="text-base text-[var(--text-muted)] leading-relaxed">
+              Every verified report strengthens future checks across the FraudShield network.
+            </p>
+            <div className="pt-2 flex flex-wrap gap-3">
+              <Link href="/threats" className="btn-secondary text-sm">
+                View full feed
+              </Link>
+              <Link
+                href="/report"
+                className="inline-flex items-center min-h-[44px] px-2 text-sm font-semibold text-[var(--text)] underline underline-offset-4 decoration-[var(--line-strong)] hover:decoration-[var(--text)] transition-colors cursor-pointer"
+              >
+                Report a scam
+              </Link>
+            </div>
           </div>
-          <Link
-            href="/check"
-            className="px-5 py-2.5 rounded-xl bg-white text-black hover:bg-[#FAF8F5] text-xs font-bold shrink-0 flex items-center gap-1.5 shadow-xs cursor-pointer"
-          >
-            Scan Now
-            <ArrowRight className="h-3.5 w-3.5" />
+
+          <div className="lg:col-span-8">
+            {recentReports.length === 0 ? (
+              <div className="p-8 rounded-[var(--radius-md)] bg-[var(--surface)] text-base text-[var(--text-muted)]">
+                No community reports logged yet. Submit the first suspicious message to alert others.
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+                {recentReports.map((report) => (
+                  <Link
+                    key={report.id}
+                    href="/threats"
+                    className="block py-4 sm:py-5 hover:bg-[var(--surface)] -mx-3 px-3 rounded-[var(--radius-sm)] transition-colors cursor-pointer"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
+                      <span className="text-sm font-semibold text-[var(--text)]">
+                        {report.category || "General scam"}
+                      </span>
+                      <span className="text-sm text-[var(--text-muted)] tabular-nums">
+                        {report.country ? `${report.country} — ` : ""}
+                        {new Date(report.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="text-[0.9375rem] text-[var(--text-muted)] line-clamp-2 leading-relaxed">
+                      “{report.reportedMessage}”
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="on-ink rounded-[var(--radius-lg)] bg-[var(--surface-ink)] px-6 py-10 sm:px-12 sm:py-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-[52ch]">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-on-ink)]">
+              Have a suspicious message right now?
+            </h2>
+            <p className="text-base text-[var(--text-on-ink-muted)] leading-relaxed">
+              Run a free text or screenshot check in seconds. No account required to scan.
+            </p>
+          </div>
+          <Link href="/check" className="btn-on-ink shrink-0 px-6">
+            Open scanner
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
-
-      </div>
+      </section>
     </div>
   );
 }

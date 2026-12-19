@@ -1,136 +1,166 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Menu, X, ArrowRight } from "lucide-react";
-import { useState, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Menu, X } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
 import { cn } from "@/lib/utils";
-import BrainChargerLogo from "@/components/BrainChargerLogo";
-import { createClient } from "@/lib/supabase/client";
+import FraudShieldLogo from "@/components/FraudShieldLogo";
+
+interface NavUser {
+  id: string;
+  email: string;
+  name: string;
+  role: "user" | "admin";
+}
 
 const navLinks = [
-  { href: "/", label: "Home" },
   { href: "/check", label: "Scanner" },
-  { href: "/threats", label: "Threats" },
-  { href: "/about", label: "About" },
+  { href: "/threats", label: "Threat feed" },
   { href: "/report", label: "Report" },
+  { href: "/about", label: "About" },
+  { href: "/contact", label: "Contact" },
 ];
 
 export default function FraudShieldNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<NavUser | null>(null);
 
-  useEffect(() => {
-    const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      setUser(data.user);
-    }).catch(() => {});
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    return () => {
-      listener?.subscription?.unsubscribe();
-    };
+  const loadUser = useCallback(async () => {
+    try {
+      const res = await fetch("/api/fraudshield/auth/user", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      setUser(data.user ?? null);
+    } catch {
+      // ignore network error
+    }
   }, []);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadUser();
+    }, 0);
+    const onAuthChange = () => {
+      void loadUser();
+    };
+    window.addEventListener("fs-auth-changed", onAuthChange);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("fs-auth-changed", onAuthChange);
+    };
+  }, [loadUser, pathname]);
+
   const handleSignOut = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await fetch("/api/fraudshield/auth/user", { method: "DELETE" });
     setUser(null);
+    setMobileOpen(false);
+    window.dispatchEvent(new Event("fs-auth-changed"));
+    router.refresh();
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-[#061910] bg-[#0A2417] shadow-sm transition-all">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-
-        {/* Clean minimal app brandmark - pure SVG logo, no picture box */}
-        <Link href="/" className="flex items-center gap-2.5 group cursor-pointer">
-          <BrainChargerLogo className="h-7 w-7 text-white group-hover:scale-105 transition-transform shrink-0" />
-          <span className="text-lg font-extrabold tracking-tight text-white">
-            FraudShield
-          </span>
+    <header className="sticky top-0 z-50 w-full bg-[var(--bg)] border-b border-[var(--line)]">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-4">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2.5 min-h-[44px] cursor-pointer shrink-0"
+          aria-current={pathname === "/" ? "page" : undefined}
+        >
+          <FraudShieldLogo className="h-8 w-8 text-[var(--accent)] shrink-0" />
+          <div className="flex flex-col leading-none">
+            <span className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight text-[var(--text)]">
+              FraudShield
+            </span>
+            <span className="text-xs font-medium text-[var(--text-muted)] mt-0.5">
+              by Domari Labs
+            </span>
+          </div>
         </Link>
 
-        {/* Desktop Nav - Free-standing links without container */}
-        <nav className="hidden md:flex items-center gap-7">
+        <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
           {navLinks.map((link) => {
             const isActive = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "text-xs font-bold transition-colors cursor-pointer",
+                  "inline-flex items-center min-h-[44px] px-3.5 rounded-[var(--radius-sm)] text-[0.9375rem] font-medium transition-colors cursor-pointer",
                   isActive
-                    ? "text-[#A7F3D0] underline underline-offset-8 decoration-2 decoration-[#A7F3D0]"
-                    : "text-white/85 hover:text-white"
+                    ? "text-[var(--accent)] font-semibold bg-[var(--surface)]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface)]"
                 )}
               >
                 {link.label}
               </Link>
             );
           })}
+          {user?.role === "admin" && (
+            <Link
+              href="/admin"
+              aria-current={pathname === "/admin" ? "page" : undefined}
+              className={cn(
+                "inline-flex items-center min-h-[44px] px-3.5 rounded-[var(--radius-sm)] text-[0.9375rem] font-medium transition-colors cursor-pointer",
+                pathname === "/admin"
+                  ? "text-[var(--accent)] font-semibold bg-[var(--surface)]"
+                  : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface)]"
+              )}
+            >
+              Admin
+            </Link>
+          )}
         </nav>
 
-        {/* Auth & CTA Buttons */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden md:flex items-center gap-2 shrink-0">
           {user ? (
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs font-semibold text-white truncate max-w-[120px]">
-                {user.user_metadata?.full_name || user.email?.split("@")[0]}
+            <>
+              <span className="text-sm font-medium text-[var(--text-muted)] max-w-[140px] truncate px-2">
+                {user.name}
               </span>
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="text-xs font-bold text-white/80 hover:text-white hover:underline transition-colors cursor-pointer"
+                className="inline-flex items-center min-h-[44px] px-3 rounded-[var(--radius-sm)] text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
               >
-                Log Out
+                Log out
               </button>
-            </div>
+            </>
           ) : (
-            <div className="flex items-center gap-2">
-              <Link
-                href="/login"
-                className="text-xs font-bold text-white/90 hover:text-white transition-colors px-2 py-1 cursor-pointer"
-              >
-                Log In
-              </Link>
-              <Link
-                href="/signup"
-                className="text-xs font-bold text-[#A7F3D0] hover:text-white hover:underline px-2 py-1 cursor-pointer"
-              >
-                Sign Up
-              </Link>
-            </div>
+            <Link
+              href="/login"
+              className="inline-flex items-center min-h-[44px] px-3.5 rounded-[var(--radius-sm)] text-[0.9375rem] font-semibold text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
+            >
+              Log in
+            </Link>
           )}
 
-          <Link
-            href="/contact"
-            className="bg-[#061910] hover:bg-[#030D08] border border-[#13442D] text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer group transition-colors"
-          >
-            Contact
-            <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+          <Link href="/check" className="btn-primary text-sm px-4">
+            Scan a message
           </Link>
         </div>
 
-        {/* Mobile hamburger */}
         <button
-          className="md:hidden text-white p-2 rounded-xl border border-[#061910] bg-[#061910] hover:bg-[#030D08] transition-colors"
-          onClick={() => setMobileOpen(!mobileOpen)}
-          aria-label="Toggle menu"
+          type="button"
+          className="md:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--line-strong)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
+          onClick={() => setMobileOpen((prev) => !prev)}
+          aria-expanded={mobileOpen}
+          aria-controls="mobile-navigation"
+          aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
-      {/* Mobile menu dropdown */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-[#061910] bg-[#0A2417] px-4 pb-6 pt-3 shadow-xl animate-scale-in">
-          <nav className="flex flex-col gap-1.5">
+        <div
+          id="mobile-navigation"
+          className="md:hidden border-t border-[var(--line)] bg-[var(--bg)] px-4 pb-6 pt-3 animate-reveal"
+        >
+          <nav aria-label="Mobile" className="flex flex-col gap-1">
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
               return (
@@ -138,28 +168,40 @@ export default function FraudShieldNav() {
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileOpen(false)}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "px-4 py-2.5 rounded-xl text-xs font-bold transition-all",
+                    "flex items-center min-h-[44px] px-3.5 rounded-[var(--radius-sm)] text-base font-medium transition-colors cursor-pointer",
                     isActive
-                      ? "bg-[#061910] text-white border border-[#13442D]"
-                      : "text-white/90 hover:text-white hover:bg-[#061910]"
+                      ? "bg-[var(--surface)] text-[var(--accent)] font-semibold"
+                      : "text-[var(--text)] hover:bg-[var(--surface)]"
                   )}
                 >
                   {link.label}
                 </Link>
               );
             })}
+            {user?.role === "admin" && (
+              <Link
+                href="/admin"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center min-h-[44px] px-3.5 rounded-[var(--radius-sm)] text-base font-medium text-[var(--text)] hover:bg-[var(--surface)] cursor-pointer"
+              >
+                Admin console
+              </Link>
+            )}
 
-            <div className="pt-2 border-t border-[#061910] mt-2 flex flex-col gap-2">
+            <div className="pt-3 mt-2 border-t border-[var(--line)] flex flex-col gap-2">
               {user ? (
-                <div className="flex items-center justify-between px-4 py-2 bg-[#061910] rounded-xl text-xs font-bold text-white border border-[#13442D]">
-                  <span>{user.email}</span>
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)]">
+                  <span className="text-sm font-medium text-[var(--text)] truncate">
+                    {user.email}
+                  </span>
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="text-[#FCA5A5] hover:text-white cursor-pointer"
+                    className="min-h-[44px] px-3 text-sm font-semibold text-[var(--danger)] cursor-pointer shrink-0"
                   >
-                    Log Out
+                    Log out
                   </button>
                 </div>
               ) : (
@@ -167,27 +209,26 @@ export default function FraudShieldNav() {
                   <Link
                     href="/login"
                     onClick={() => setMobileOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-[#061910] bg-[#061910] text-xs font-bold text-center text-white"
+                    className="btn-secondary w-full text-sm"
                   >
-                    Log In
+                    Log in
                   </Link>
                   <Link
                     href="/signup"
                     onClick={() => setMobileOpen(false)}
-                    className="px-4 py-2 rounded-xl bg-[#061910] text-white border border-[#13442D] text-xs font-bold text-center"
+                    className="btn-secondary w-full text-sm"
                   >
-                    Sign Up
+                    Create account
                   </Link>
                 </div>
               )}
 
               <Link
-                href="/contact"
+                href="/check"
                 onClick={() => setMobileOpen(false)}
-                className="bg-[#061910] text-white border border-[#13442D] mt-1 px-4 py-2.5 rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                className="btn-primary w-full text-sm"
               >
-                Contact
-                <ArrowRight className="h-4 w-4" />
+                Scan a message
               </Link>
             </div>
           </nav>

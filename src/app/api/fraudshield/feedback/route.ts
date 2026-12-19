@@ -14,14 +14,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verify the scam check exists
     const scamCheck = await prisma.scamCheck.findUnique({
       where: { id: scamCheckId },
     });
 
     if (!scamCheck) {
       return NextResponse.json(
-        { success: false, error: "Scam check not found." },
+        { success: false, error: "Scan record could not be found." },
         { status: 404 }
       );
     }
@@ -30,18 +29,18 @@ export async function POST(req: NextRequest) {
       data: {
         scamCheckId,
         userRating,
-        userComment: userComment ?? null,
+        userComment: userComment?.trim() || null,
       },
     });
 
     return NextResponse.json({
       success: true,
-      message: "Thank you for your feedback!",
+      message: "Feedback recorded. Thank you.",
     });
   } catch (error) {
     console.error("Feedback error:", error);
     return NextResponse.json(
-      { success: false, error: "Failed to submit feedback. Please try again." },
+      { success: false, error: "Could not save feedback. Try again." },
       { status: 500 }
     );
   }

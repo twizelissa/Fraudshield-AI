@@ -70,14 +70,9 @@ export default function FraudShieldNav() {
           aria-current={pathname === "/" ? "page" : undefined}
         >
           <FraudShieldLogo className="h-8 w-8 text-[var(--accent)] shrink-0" />
-          <div className="flex flex-col leading-none">
-            <span className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight text-[var(--text)]">
-              FraudShield
-            </span>
-            <span className="text-xs font-medium text-[var(--text-muted)] mt-0.5">
-              by Domari Labs
-            </span>
-          </div>
+          <span className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight text-[var(--text)]">
+            FraudShield
+          </span>
         </Link>
 
         <nav aria-label="Primary" className="hidden md:flex items-center gap-1">

@@ -1,12 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "About FraudShield",
   description:
-    "How FraudShield verifies suspicious messages, screenshots, and offers.",
+    "How FraudShield by Domari Labs verifies suspicious messages, screenshots, and offers.",
 };
 
 const signals = [
@@ -43,19 +43,34 @@ export default function AboutPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-7 space-y-5">
             <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.025em] leading-[1.08] text-[var(--text)]">
-              Plain-language scam verification for everyone.
+              Plain-language scam verification, built in Kigali.
             </h1>
             <p className="text-base sm:text-lg text-[var(--text-muted)] leading-relaxed max-w-[56ch]">
-              FraudShield helps students, job seekers, and everyday phone users verify suspicious messages and screenshots before losing money or personal data.
+              FraudShield is a security product of{" "}
+              <a
+                href="https://www.domarilabs.tech"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[var(--text)] underline underline-offset-4 decoration-[var(--line-strong)] hover:decoration-[var(--text)]"
+              >
+                Domari Labs
+              </a>
+              . It helps students, job seekers, and everyday phone users verify suspicious messages and screenshots before losing money or personal data.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <Link href="/check" className="btn-primary text-sm">
                 Try the scanner
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link href="/threats" className="btn-secondary text-sm">
-                Browse threat feed
-              </Link>
+              <a
+                href="https://www.domarilabs.tech"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary text-sm"
+              >
+                Visit domarilabs.tech
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </a>
             </div>
           </div>
 

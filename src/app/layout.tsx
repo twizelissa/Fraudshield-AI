@@ -4,6 +4,7 @@ import { Radio_Canada_Big, IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google
 import "./globals.css";
 import FraudShieldNav from "@/components/FraudShieldNav";
 import FraudShieldLogo from "@/components/FraudShieldLogo";
+import { ArrowUpRight } from "lucide-react";
 
 const radioCanadaBig = Radio_Canada_Big({
   subsets: ["latin"],
@@ -40,11 +41,11 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_APP_URL || "https://fraudshield.domarilabs.tech"
   ),
   title: {
-    default: "FraudShield — Scam Detection & Verification",
-    template: "%s — FraudShield",
+    default: "FraudShield — Scam Verification by Domari Labs",
+    template: "%s — FraudShield by Domari Labs",
   },
   description:
-    "Check suspicious messages, links, and screenshots before you reply or pay.",
+    "Check suspicious messages, links, and screenshots before you reply or pay. Built by Domari Labs in Kigali, Rwanda.",
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
@@ -52,11 +53,11 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: "FraudShield — Scam Detection & Verification",
+    title: "FraudShield — Scam Verification by Domari Labs",
     description:
       "Check suspicious messages, links, and screenshots before you reply or pay.",
     type: "website",
-    siteName: "FraudShield",
+    siteName: "FraudShield by Domari Labs",
     images: [
       {
         url: "/images/hero-shield.jpg",
@@ -68,7 +69,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "FraudShield — Scam Detection & Verification",
+    title: "FraudShield — Scam Verification by Domari Labs",
     description:
       "Check suspicious messages, links, and screenshots before you reply or pay.",
     images: ["/images/hero-shield.jpg"],
@@ -103,8 +104,19 @@ export default function RootLayout({
                   </span>
                 </Link>
                 <p className="text-[0.9375rem] leading-relaxed text-[var(--text-on-ink-muted)] max-w-[40ch]">
-                  Instant scam detection for messages, job offers, links, and screenshots.
+                  Instant scam detection for messages, offers, and screenshots. Built by Domari Labs in Kigali, Rwanda.
                 </p>
+                <div className="pt-1">
+                  <a
+                    href="https://www.domarilabs.tech"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-[var(--text-on-ink)] underline underline-offset-4 decoration-white/40 hover:decoration-white transition-colors cursor-pointer"
+                  >
+                    domarilabs.tech
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                </div>
               </div>
 
               <div className="md:col-span-3 space-y-3">
@@ -141,7 +153,7 @@ export default function RootLayout({
 
               <div className="md:col-span-4 space-y-4">
                 <h2 className="text-sm font-semibold text-[var(--text-on-ink)]">
-                  Company
+                  Domari Labs
                 </h2>
                 <ul className="space-y-1 text-[0.9375rem]">
                   <li>
@@ -168,7 +180,7 @@ export default function RootLayout({
             </div>
 
             <div className="mt-12 pt-6 border-t border-[var(--line-on-ink)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm text-[var(--text-on-ink-muted)]">
-              <p>© 2026 FraudShield.</p>
+              <p>© 2026 Domari Global Solutions Ltd (Domari Labs). Kigali, Rwanda.</p>
               <p>Guidance tool — confirm sensitive requests on official websites.</p>
             </div>
           </div>

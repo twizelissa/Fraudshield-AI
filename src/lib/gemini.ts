@@ -139,7 +139,7 @@ function runHeuristicFallback(
     visual_indicators: [],
     has_image: hasImage,
     learned_patterns_count: learnedThreatCount,
-    decisiveness_factor: "Evaluated with FraudShield local heuristic engine (live AI fallback active)",
+    decisiveness_factor: "Evaluated with Domari local heuristic engine (live AI fallback active)",
     matched_learned_patterns: [],
   };
 }
@@ -193,7 +193,7 @@ DECISIVENESS DIRECTIVE:
       : `ADAPTIVE THREAT TRAINING MEMORY:
 Baseline threat memory active. This scan will be indexed to improve future checks.`;
 
-  const prompt = `You are FraudShield, a scam detection and verification engine with web search and multimodal vision capabilities.
+  const prompt = `You are FraudShield by Domari Labs, a scam detection and verification engine with web search and multimodal vision capabilities.
 Analyze the following ${typeLabel} ${hasImage ? "screenshot/image and accompanying context" : "text"} and determine whether it is a scam, phishing attempt, fake job offer, fake scholarship, fake grant, fake investment, fraudulent delivery notice, or suspicious offer.
 
 ${hasImage ? `IMAGE / VISION & OCR INSTRUCTIONS:

@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { prisma } from "@/lib/db";
+import {
+  SESSION_COOKIE,
+  createSessionToken,
+  getSessionCookieOptions,
+  isAdminEmail,
+} from "@/lib/auth";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -8,12 +15,33 @@ export async function GET(request: Request) {
 
   if (code) {
     const supabase = await createServerSupabaseClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      return NextResponse.redirect(`${origin}${next}`);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error && data.user?.email) {
+      const email = data.user.email.toLowerCase();
+      const name =
+        (data.user.user_metadata?.full_name as string | undefined) ||
+        email.split("@")[0];
+      const role = isAdminEmail(email) ? "admin" : "user";
+
+      const dbUser = await prisma.user.upsert({
+        where: { email },
+        update: { fullName: name, role },
+        create: { email, fullName: name, provider: "google", role },
+      });
+
+      const token = createSessionToken({
+        id: dbUser.id,
+        email: dbUser.email,
+        name: dbUser.fullName,
+        role: role as "user" | "admin",
+        provider: "google",
+      });
+
+      const res = NextResponse.redirect(`${origin}${next}`);
+      res.cookies.set(SESSION_COOKIE, token, getSessionCookieOptions());
+      return res;
     }
   }
 
-  // Return the user to an error page with instructions if exchange fails
   return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
 }

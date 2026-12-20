@@ -43,7 +43,6 @@ type AdminTab = "reports" | "scans" | "contacts";
 export default function AdminPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
-  const [googleConfigured, setGoogleConfigured] = useState(false);
 
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
@@ -98,7 +97,6 @@ export default function AdminPage() {
     fetch("/api/fraudshield/auth/user", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
-        setGoogleConfigured(Boolean(d.providers?.googleOneTap));
         if (d.user?.role === "admin") {
           setAdminEmail(d.user.email);
           void loadConsoleData();
@@ -216,16 +214,19 @@ export default function AdminPage() {
         </div>
 
         <div className="p-6 sm:p-8 rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] space-y-5">
-          {googleConfigured && (
-            <div className="space-y-4">
-              <GoogleSignInButton onCredential={handleGoogleCredential} text="signin_with" />
-              <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
-                <span className="h-px flex-1 bg-[var(--line)]" />
-                <span>or email login</span>
-                <span className="h-px flex-1 bg-[var(--line)]" />
-              </div>
+          <div className="space-y-4">
+            <GoogleSignInButton
+              onCredential={handleGoogleCredential}
+              text="signin_with"
+              nextPath="/admin"
+              onError={setAuthError}
+            />
+            <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
+              <span className="h-px flex-1 bg-[var(--line)]" />
+              <span>or email login</span>
+              <span className="h-px flex-1 bg-[var(--line)]" />
             </div>
-          )}
+          </div>
 
           <form onSubmit={handleEmailAdminLogin} className="space-y-4">
             <div className="space-y-1.5">

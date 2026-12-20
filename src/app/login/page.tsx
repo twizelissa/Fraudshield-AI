@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Loader2, AlertCircle } from "lucide-react";
@@ -14,16 +14,8 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [googleConfigured, setGoogleConfigured] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch("/api/fraudshield/auth/user")
-      .then((r) => r.json())
-      .then((d) => setGoogleConfigured(Boolean(d.providers?.googleOneTap)))
-      .catch(() => {});
-  }, []);
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,16 +85,19 @@ function LoginForm() {
       </div>
 
       <div className="p-6 sm:p-8 rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] space-y-6">
-        {googleConfigured && (
-          <div className="space-y-4">
-            <GoogleSignInButton onCredential={handleGoogleCredential} text="signin_with" />
-            <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
-              <span className="h-px flex-1 bg-[var(--line)]" />
-              <span>or use email</span>
-              <span className="h-px flex-1 bg-[var(--line)]" />
-            </div>
+        <div className="space-y-4">
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            text="signin_with"
+            nextPath={nextPath}
+            onError={setError}
+          />
+          <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
+            <span className="h-px flex-1 bg-[var(--line)]" />
+            <span>or use email</span>
+            <span className="h-px flex-1 bg-[var(--line)]" />
           </div>
-        )}
+        </div>
 
         <form onSubmit={handleEmailLogin} className="space-y-4" noValidate>
           <div className="space-y-1.5">

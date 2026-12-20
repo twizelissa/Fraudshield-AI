@@ -29,7 +29,6 @@ export default function ReportPage() {
     country: "",
   });
   const [user, setUser] = useState<UserState | null>(null);
-  const [googleConfigured, setGoogleConfigured] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -40,7 +39,6 @@ export default function ReportPage() {
       .then((r) => r.json())
       .then((d) => {
         setUser(d.user ?? null);
-        setGoogleConfigured(Boolean(d.providers?.googleOneTap));
       })
       .catch(() => {})
       .finally(() => setAuthChecked(true));
@@ -142,6 +140,19 @@ export default function ReportPage() {
             </p>
           </div>
 
+          <GoogleSignInButton
+            onCredential={handleCredential}
+            text="continue_with"
+            nextPath="/report"
+            onError={setError}
+          />
+
+          <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
+            <span className="h-px flex-1 bg-[var(--line)]" />
+            <span>or use email</span>
+            <span className="h-px flex-1 bg-[var(--line)]" />
+          </div>
+
           <div className="flex flex-wrap gap-3">
             <Link href="/login?next=/report" className="btn-primary text-sm">
               Log in with email
@@ -151,13 +162,6 @@ export default function ReportPage() {
               Create free account
             </Link>
           </div>
-
-          {googleConfigured && (
-            <div className="pt-3 border-t border-[var(--line)] space-y-3">
-              <p className="text-sm text-[var(--text-muted)]">Or continue with Google:</p>
-              <GoogleSignInButton onCredential={handleCredential} text="continue_with" />
-            </div>
-          )}
 
           {error && (
             <p role="alert" className="text-sm font-medium text-[var(--danger)]">

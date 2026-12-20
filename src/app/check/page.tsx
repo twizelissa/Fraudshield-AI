@@ -156,16 +156,11 @@ function ScannerWorkspace() {
     }
   }, []);
 
-  // Honor ?sample= and ?q= from homepage hero quick-check & campaign flyers
   useEffect(() => {
     const sample = searchParams.get("sample");
-    const q = searchParams.get("q");
-    if (!sample && !q) return;
-
+    if (!sample) return;
     const timer = setTimeout(() => {
-      if (q) {
-        setText(q);
-      } else if (sample === "job") {
+      if (sample === "job") {
         setText(exampleTextMessages.job.text);
         setSelectedType("job");
       } else if (sample === "scholarship") {
@@ -268,216 +263,180 @@ function ScannerWorkspace() {
     loading || (!selectedImage && text.trim().length < 10) || isOverLimit;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10">
-      <header className="space-y-2 max-w-[58ch]">
-        <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.025em] leading-[1.08] text-[var(--text)]">
+    <div className="mx-auto max-w-3xl px-4 sm:px-6 py-12 sm:py-16 space-y-8">
+      <header className="space-y-2">
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.02em] text-[var(--text)]">
           Scam scanner
         </h1>
-        <p className="text-base sm:text-lg text-[var(--text-muted)]">
+        <p className="text-base text-[var(--text-muted)] max-w-[58ch]">
           Paste a message or drop a screenshot. FraudShield checks fee demands, spoofed domains, and verified community reports.
         </p>
       </header>
 
-      {/* Two-Column Workbench Layout on Desktop */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <form
-          onSubmit={handleAnalyze}
-          className="lg:col-span-8 rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-8 space-y-6"
-        >
-          <div className="space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <label htmlFor="screenshot-input" className="text-sm font-semibold text-[var(--text)]">
-                Screenshot or flyer (optional)
-              </label>
-              <span className="text-xs text-[var(--text-muted)]">PNG, JPG, WebP up to 10 MB</span>
-            </div>
+      <form
+        onSubmit={handleAnalyze}
+        className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-8 space-y-6"
+      >
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <label htmlFor="screenshot-input" className="text-sm font-semibold text-[var(--text)]">
+              Screenshot or flyer (optional)
+            </label>
+            <span className="text-xs text-[var(--text-muted)]">PNG, JPG, WebP up to 10 MB</span>
+          </div>
 
-            <input
-              id="screenshot-input"
-              type="file"
-              ref={fileInputRef}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) processImageFile(file);
-              }}
-              accept="image/png,image/jpeg,image/webp,image/svg+xml"
-              className="sr-only"
-            />
+          <input
+            id="screenshot-input"
+            type="file"
+            ref={fileInputRef}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) processImageFile(file);
+            }}
+            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            className="sr-only"
+          />
 
-            {selectedImage ? (
-              <div className="p-3.5 rounded-[var(--radius-md)] border border-[var(--line-strong)] bg-[var(--bg)] flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="h-14 w-16 rounded-[var(--radius-sm)] overflow-hidden border border-[var(--line)] bg-[var(--surface)] shrink-0">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={selectedImage.dataUrl}
-                      alt="Attached screenshot preview"
-                      width={64}
-                      height={56}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[var(--text)] truncate">
-                      {selectedImage.fileName}
-                    </p>
-                    <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
-                      {selectedImage.fileSize}, ready for text and visual scan
-                    </p>
-                  </div>
+          {selectedImage ? (
+            <div className="p-3.5 rounded-[var(--radius-md)] border border-[var(--line-strong)] bg-[var(--bg)] flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="h-14 w-16 rounded-[var(--radius-sm)] overflow-hidden border border-[var(--line)] bg-[var(--surface)] shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={selectedImage.dataUrl}
+                    alt="Attached screenshot preview"
+                    width={64}
+                    height={56}
+                    className="h-full w-full object-cover"
+                  />
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedImage(null);
-                    if (fileInputRef.current) fileInputRef.current.value = "";
-                  }}
-                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--line-strong)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer shrink-0"
-                  aria-label="Remove attached image"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[var(--text)] truncate">
+                    {selectedImage.fileName}
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
+                    {selectedImage.fileSize}, ready for text and visual scan
+                  </p>
+                </div>
               </div>
-            ) : (
+
               <button
                 type="button"
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
+                onClick={() => {
+                  setSelectedImage(null);
+                  if (fileInputRef.current) fileInputRef.current.value = "";
                 }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setIsDragging(false);
-                  const file = e.dataTransfer.files?.[0];
-                  if (file) processImageFile(file);
-                }}
-                onClick={() => fileInputRef.current?.click()}
-                className={cn(
-                  "w-full min-h-[116px] p-5 rounded-[var(--radius-md)] border border-dashed text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-1.5",
-                  isDragging
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)]"
-                    : "border-[var(--line-strong)] bg-[var(--bg)] hover:border-[var(--accent)]"
-                )}
+                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--line-strong)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer shrink-0"
+                aria-label="Remove attached image"
               >
-                <UploadCloud className="h-5 w-5 text-[var(--text-muted)]" aria-hidden="true" />
-                <span className="text-sm font-semibold text-[var(--text)]">
-                  Choose a screenshot, drag it here, or press Ctrl+V
-                </span>
-                <span className="text-xs text-[var(--text-muted)]">
-                  Extracts text, payment links, and spoofed seals automatically.
-                </span>
+                <X className="h-4 w-4" />
               </button>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <label htmlFor="message-text" className="text-sm font-semibold text-[var(--text)]">
-                {selectedImage ? "Extra notes (optional)" : "Message text"}
-              </label>
-              <span
-                className={cn(
-                  "text-xs tabular-nums",
-                  isOverLimit ? "text-[var(--danger)] font-semibold" : "text-[var(--text-muted)]"
-                )}
-              >
-                {charCount.toLocaleString()} / 10,000
-              </span>
             </div>
-            <textarea
-              id="message-text"
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                if (error) setError(null);
+          ) : (
+            <button
+              type="button"
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
               }}
-              rows={5}
-              placeholder={
-                selectedImage
-                  ? "Add context about who sent this screenshot..."
-                  : "Paste the SMS, WhatsApp message, email, or offer here..."
-              }
-              className="field-input resize-y min-h-[144px]"
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                const file = e.dataTransfer.files?.[0];
+                if (file) processImageFile(file);
+              }}
+              onClick={() => fileInputRef.current?.click()}
+              className={cn(
+                "w-full min-h-[116px] p-5 rounded-[var(--radius-md)] border border-dashed text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-1.5",
+                isDragging
+                  ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+                  : "border-[var(--line-strong)] bg-[var(--bg)] hover:border-[var(--accent)]"
+              )}
+            >
+              <UploadCloud className="h-5 w-5 text-[var(--text-muted)]" aria-hidden="true" />
+              <span className="text-sm font-semibold text-[var(--text)]">
+                Choose a screenshot, drag it here, or press Ctrl+V
+              </span>
+              <span className="text-xs text-[var(--text-muted)]">
+                Extracts text, payment links, and spoofed seals automatically.
+              </span>
+            </button>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <label htmlFor="message-text" className="text-sm font-semibold text-[var(--text)]">
+              {selectedImage ? "Extra notes (optional)" : "Message text"}
+            </label>
+            <span
+              className={cn(
+                "text-xs tabular-nums",
+                isOverLimit ? "text-[var(--danger)] font-semibold" : "text-[var(--text-muted)]"
+              )}
+            >
+              {charCount.toLocaleString()} / 10,000
+            </span>
+          </div>
+          <textarea
+            id="message-text"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (error) setError(null);
+            }}
+            rows={5}
+            placeholder={
+              selectedImage
+                ? "Add context about who sent this screenshot..."
+                : "Paste the SMS, WhatsApp message, email, or offer here..."
+            }
+            className="field-input resize-y min-h-[136px]"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label htmlFor="message-category" className="block text-sm font-semibold text-[var(--text)]">
+            Message type
+          </label>
+          <div className="relative">
+            <select
+              id="message-category"
+              value={selectedType}
+              onChange={(e) => setSelectedType(e.target.value as MessageType | "")}
+              className="field-input appearance-none pr-10 cursor-pointer"
+            >
+              {messageTypes.map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]"
+              aria-hidden="true"
             />
           </div>
+        </div>
 
-          <div className="space-y-2">
-            <label htmlFor="message-category" className="block text-sm font-semibold text-[var(--text)]">
-              Message type
-            </label>
-            <div className="relative">
-              <select
-                id="message-category"
-                value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value as MessageType | "")}
-                className="field-input appearance-none pr-10 cursor-pointer"
-              >
-                {messageTypes.map((type) => (
-                  <option key={type.value} value={type.value}>
-                    {type.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]"
-                aria-hidden="true"
-              />
-            </div>
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 p-4 rounded-[var(--radius-sm)] bg-[var(--danger-surface)] border border-[var(--danger-line)] text-sm font-medium text-[var(--danger)]"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <button type="submit" disabled={isSubmitDisabled} className="btn-primary w-full">
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                {selectedImage ? "Reading screenshot and checking patterns…" : "Checking message patterns…"}
-              </>
-            ) : selectedImage ? (
-              <>
-                <ScanText className="h-4 w-4" aria-hidden="true" />
-                Check screenshot{text.trim() ? " and notes" : ""}
-              </>
-            ) : (
-              <>
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                Check this message
-              </>
-            )}
-          </button>
-        </form>
-
-        {/* Right Companion Rail: Quick Samples & Inspection Checklist */}
-        <aside className="lg:col-span-4 space-y-6">
-          <div className="p-6 rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--bg)] space-y-4">
-            <h2 className="text-base font-bold text-[var(--text)]">
-              Test with a real example
-            </h2>
-            <p className="text-sm text-[var(--text-muted)]">
-              Load a sample screenshot or text message to see how FraudShield scores and explains it.
+        {!text && !selectedImage && (
+          <div className="space-y-2.5 pt-1">
+            <p className="text-sm font-medium text-[var(--text-muted)]">
+              Try a real scam example:
             </p>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => void loadSampleImage("Postal SMS Notice", samplePostalSvg, "sms")}
-                className="btn-secondary w-full justify-start text-sm"
+                className="btn-secondary text-sm py-2 px-3.5"
               >
                 Postal SMS screenshot
               </button>
               <button
                 type="button"
                 onClick={() => void loadSampleImage("Crypto Bot Flyer", sampleCryptoSvg, "investment")}
-                className="btn-secondary w-full justify-start text-sm"
+                className="btn-secondary text-sm py-2 px-3.5"
               >
                 Crypto bot screenshot
               </button>
@@ -486,41 +445,59 @@ function ScannerWorkspace() {
                 onClick={() => {
                   setText(exampleTextMessages.job.text);
                   setSelectedType("job");
-                  setSelectedImage(null);
                 }}
-                className="btn-secondary w-full justify-start text-sm"
+                className="btn-secondary text-sm py-2 px-3.5"
               >
-                Remote job starter-kit scam
+                Job offer text
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setText(exampleTextMessages.scholarship.text);
                   setSelectedType("scholarship");
-                  setSelectedImage(null);
                 }}
-                className="btn-secondary w-full justify-start text-sm"
+                className="btn-secondary text-sm py-2 px-3.5"
               >
-                Scholarship fee notice
+                Scholarship text
               </button>
             </div>
           </div>
+        )}
 
-          <div className="p-6 rounded-[var(--radius-lg)] bg-[var(--surface)] space-y-3">
-            <h2 className="text-base font-bold text-[var(--text)]">
-              What gets inspected
-            </h2>
-            <ul className="space-y-2 text-sm text-[var(--text-muted)] leading-relaxed">
-              <li>Upfront payment, deposit, or crypto requests</li>
-              <li>Spoofed domains, free webmail, or WhatsApp recruiters</li>
-              <li>OCR text and visual badges inside screenshots</li>
-              <li>Matches against prior community scam reports</li>
-            </ul>
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 p-4 rounded-[var(--radius-sm)] bg-[var(--danger-surface)] border border-[var(--danger-line)] text-sm font-medium text-[var(--danger)]"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{error}</span>
           </div>
-        </aside>
-      </div>
+        )}
 
-      {/* Results Area */}
+        <button
+          type="submit"
+          disabled={isSubmitDisabled}
+          className="btn-primary w-full"
+        >
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              {selectedImage ? "Reading screenshot and checking patterns…" : "Checking message patterns…"}
+            </>
+          ) : selectedImage ? (
+            <>
+              <ScanText className="h-4 w-4" aria-hidden="true" />
+              Check screenshot{text.trim() ? " and notes" : ""}
+            </>
+          ) : (
+            <>
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              Check this message
+            </>
+          )}
+        </button>
+      </form>
+
       <div id="results-section" className="scroll-mt-24">
         {loading && (
           <div className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--bg)] p-10 text-center space-y-3">
@@ -546,7 +523,7 @@ export default function CheckPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16 text-base text-[var(--text-muted)]">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6 py-16 text-base text-[var(--text-muted)]">
           Loading scanner…
         </div>
       }

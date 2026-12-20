@@ -30,6 +30,8 @@ model ScamCheck {
   disclaimer         String
   sources            String?
   hasImage           Boolean    @default(false)
+  imageUrl           String?
+  driveFileId        String?
   extractedText      String?
   visualIndicators   String?
   decisivenessFactor String?
@@ -43,6 +45,8 @@ model ScamReport {
   category        String?
   country         String?
   userEmail       String?
+  imageUrl        String?
+  driveFileId     String?
   upvotes         Int      @default(0)
   status          String   @default("verified")
   createdAt       DateTime @default(now())

@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import {
   SESSION_COOKIE,
   createSessionToken,
@@ -7,6 +6,7 @@ import {
   hashPassword,
   isAdminEmail,
 } from "@/lib/auth";
+import { createUser, findUserByEmail } from "@/lib/storage";
 
 export async function POST(req: NextRequest) {
   try {
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const existing = await prisma.user.findUnique({ where: { email } });
+    const existing = await findUserByEmail(email);
     if (existing) {
       return NextResponse.json(
         { success: false, field: "email", error: "An account with this email already exists. Try logging in instead." },
@@ -45,14 +45,12 @@ export async function POST(req: NextRequest) {
     }
 
     const role = isAdminEmail(email) ? "admin" : "user";
-    const created = await prisma.user.create({
-      data: {
-        email,
-        fullName,
-        passwordHash: hashPassword(password),
-        provider: "email",
-        role,
-      },
+    const created = await createUser({
+      email,
+      fullName,
+      passwordHash: hashPassword(password),
+      provider: "email",
+      role,
     });
 
     const sessionUser = {

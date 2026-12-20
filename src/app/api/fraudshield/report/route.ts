@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { createScamReport } from "@/lib/storage";
+import { uploadImageToGoogleDrive } from "@/lib/google-drive";
 import { ReportRequest } from "@/types/fraudshield";
 
 export async function POST(req: NextRequest) {
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body: ReportRequest = await req.json();
-    const { reportedMessage, category, country } = body;
+    const { reportedMessage, category, country, imageBase64, imageMimeType } = body;
 
     if (!reportedMessage || reportedMessage.trim().length < 10) {
       return NextResponse.json(
@@ -23,19 +24,39 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const created = await prisma.scamReport.create({
-      data: {
-        reportedMessage: reportedMessage.trim(),
-        category: category?.trim() || "General suspicious message",
-        country: country?.trim() || null,
-        userEmail: user.email,
-      },
+    let imageUrl: string | null = null;
+    let driveFileId: string | null = null;
+
+    if (imageBase64 && imageBase64.trim().length > 50) {
+      const uploaded = await uploadImageToGoogleDrive({
+        base64: imageBase64,
+        mimeType: imageMimeType || "image/png",
+        prefix: "fraudshield-report",
+      }).catch((err) => {
+        console.warn("Google Drive report upload skipped/failed:", err instanceof Error ? err.message : err);
+        return null;
+      });
+      if (uploaded) {
+        imageUrl = uploaded.webViewLink;
+        driveFileId = uploaded.fileId;
+      }
+    }
+
+    const created = await createScamReport({
+      reportedMessage: reportedMessage.trim(),
+      category: category?.trim() || "General suspicious message",
+      country: country?.trim() || null,
+      userEmail: user.email,
+      imageUrl,
+      driveFileId,
     });
 
     return NextResponse.json(
       {
         success: true,
         id: created.id,
+        imageUrl: created.imageUrl,
+        driveFileId: created.driveFileId,
         message: "Report published to the FraudShield threat feed.",
       },
       { status: 201 }

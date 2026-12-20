@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import { verifyGoogleAdmin } from "@/lib/google-auth";
 import { getCurrentUser } from "@/lib/auth";
+import { deleteScamReport, listScamReports } from "@/lib/storage";
 
 const redactEmail = (email: string | null) => {
   if (!email) return null;
@@ -36,11 +36,7 @@ export async function GET(req: NextRequest) {
   const isAuthorized = await isAuthorizedAdmin(req);
 
   try {
-    const reports = await prisma.scamReport.findMany({
-      where: category ? { category: { equals: category } } : undefined,
-      orderBy: { createdAt: "desc" },
-      take: 300,
-    });
+    const reports = await listScamReports({ category: category || undefined, take: 300 });
 
     const filtered = q
       ? reports.filter((r) => {
@@ -97,7 +93,7 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    await prisma.scamReport.delete({ where: { id } });
+    await deleteScamReport(id);
     return NextResponse.json({ success: true, id });
   } catch (error) {
     console.error("Complaints DELETE error:", error);

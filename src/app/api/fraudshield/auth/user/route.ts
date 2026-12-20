@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import { USER_COOKIE, verifyGoogleToken } from "@/lib/google-auth";
 import {
   SESSION_COOKIE,
@@ -9,6 +8,7 @@ import {
   isAdminEmail,
   isSupabaseConfigured,
 } from "@/lib/auth";
+import { upsertOAuthUser } from "@/lib/storage";
 
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser(req);
@@ -29,18 +29,11 @@ export async function POST(req: NextRequest) {
   }
 
   const role = isAdminEmail(gUser.email) ? "admin" : "user";
-  const dbUser = await prisma.user.upsert({
-    where: { email: gUser.email },
-    update: {
-      fullName: gUser.name || gUser.email.split("@")[0],
-      role,
-    },
-    create: {
-      email: gUser.email,
-      fullName: gUser.name || gUser.email.split("@")[0],
-      provider: "google",
-      role,
-    },
+  const dbUser = await upsertOAuthUser({
+    email: gUser.email,
+    fullName: gUser.name || gUser.email.split("@")[0],
+    provider: "google",
+    role,
   });
 
   const sessionUser = {

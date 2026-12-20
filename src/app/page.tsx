@@ -2,7 +2,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ShieldAlert, CheckCircle2, ScanText } from "lucide-react";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+import {
+  countImageScamChecks,
+  countScamChecks,
+  countScamReports,
+  listScamReports,
+} from "@/lib/storage";
 import FraudShieldLogo from "@/components/FraudShieldLogo";
 import HeroQuickCheck from "@/components/HeroQuickCheck";
 
@@ -55,23 +60,10 @@ const campaignFlyers = [
 
 export default async function HomePage() {
   const [totalScans, totalReports, imageScans, recentReports] = await Promise.all([
-    prisma.scamCheck.count().catch(() => 0),
-    prisma.scamReport.count().catch(() => 0),
-    prisma.scamCheck.count({ where: { hasImage: true } }).catch(() => 0),
-    prisma.scamReport
-      .findMany({
-        orderBy: { createdAt: "desc" },
-        take: 4,
-        select: {
-          id: true,
-          reportedMessage: true,
-          category: true,
-          country: true,
-          upvotes: true,
-          createdAt: true,
-        },
-      })
-      .catch(() => []),
+    countScamChecks().catch(() => 0),
+    countScamReports().catch(() => 0),
+    countImageScamChecks().catch(() => 0),
+    listScamReports({ take: 4 }).catch(() => []),
   ]);
 
   const featuredFlyer = campaignFlyers[0];

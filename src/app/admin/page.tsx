@@ -22,8 +22,19 @@ interface RecentScan {
   riskLevel: string;
   scamCategory: string;
   hasImage: boolean;
+  imageUrl?: string | null;
   confidenceLevel: string;
   createdAt: string;
+}
+
+interface StorageStatus {
+  mainDatabase: "supabase" | "sqlite-fallback";
+  supabaseConfigured: boolean;
+  googleDrive: {
+    configured: boolean;
+    mode: string;
+    folderConfigured: boolean;
+  };
 }
 
 const categories = [
@@ -53,6 +64,7 @@ export default function AdminPage() {
   const [reports, setReports] = useState<ScamReportItem[]>([]);
   const [scans, setScans] = useState<RecentScan[]>([]);
   const [contacts, setContacts] = useState<ContactMessageItem[]>([]);
+  const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -84,6 +96,9 @@ export default function AdminPage() {
       if (reportsJson.success) setReports(reportsJson.data || []);
       if (statsJson.success && statsJson.data?.recentScans) {
         setScans(statsJson.data.recentScans);
+      }
+      if (statsJson.success && statsJson.data?.storage) {
+        setStorageStatus(statsJson.data.storage);
       }
       if (contactsJson.success) setContacts(contactsJson.data || []);
     } catch {
@@ -294,7 +309,7 @@ export default function AdminPage() {
         </button>
       </header>
 
-      <dl className="grid grid-cols-3 gap-4 p-5 rounded-[var(--radius-md)] bg-[var(--surface)]">
+      <dl className="grid grid-cols-2 sm:grid-cols-5 gap-4 p-5 rounded-[var(--radius-md)] bg-[var(--surface)]">
         <div>
           <dt className="text-sm text-[var(--text-muted)]">Community reports</dt>
           <dd className="font-[family-name:var(--font-display)] text-2xl font-bold tabular-nums text-[var(--text)] mt-0.5">
@@ -311,6 +326,18 @@ export default function AdminPage() {
           <dt className="text-sm text-[var(--text-muted)]">Contact inquiries</dt>
           <dd className="font-[family-name:var(--font-display)] text-2xl font-bold tabular-nums text-[var(--text)] mt-0.5">
             {contacts.length}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-[var(--text-muted)]">Main storage</dt>
+          <dd className="text-sm font-semibold text-[var(--text)] mt-1.5">
+            {storageStatus?.supabaseConfigured ? "Supabase PostgreSQL" : "Local SQLite fallback"}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-[var(--text-muted)]">Image storage</dt>
+          <dd className="text-sm font-semibold text-[var(--text)] mt-1.5">
+            {storageStatus?.googleDrive.configured ? "Google Drive active" : "Google Drive pending"}
           </dd>
         </div>
       </dl>

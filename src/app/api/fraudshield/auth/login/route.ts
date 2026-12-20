@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import {
   SESSION_COOKIE,
   createSessionToken,
@@ -7,6 +6,7 @@ import {
   isAdminEmail,
   verifyPassword,
 } from "@/lib/auth";
+import { findUserByEmail } from "@/lib/storage";
 
 export async function POST(req: NextRequest) {
   try {
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await findUserByEmail(email);
     if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
       return NextResponse.json(
         { success: false, error: "Incorrect email or password." },

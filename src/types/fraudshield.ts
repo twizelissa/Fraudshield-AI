@@ -21,6 +21,8 @@ export interface ScamAnalysis {
   visual_indicators?: string[];
   has_image?: boolean;
   image_preview?: string;
+  image_url?: string | null;
+  drive_file_id?: string | null;
   learned_patterns_count?: number;
   decisiveness_factor?: string;
   matched_learned_patterns?: string[];
@@ -41,6 +43,8 @@ export interface ScamReportItem {
   category: string | null;
   country: string | null;
   userEmail: string | null;
+  imageUrl?: string | null;
+  driveFileId?: string | null;
   upvotes: number;
   status?: string;
   createdAt: string;
@@ -67,6 +71,8 @@ export interface ReportRequest {
   category?: string;
   country?: string;
   userEmail?: string;
+  imageBase64?: string;
+  imageMimeType?: string;
 }
 
 export interface FeedbackRequest {

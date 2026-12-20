@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { createContactMessage, listContactMessages } from "@/lib/storage";
 
 export async function POST(req: NextRequest) {
   try {
@@ -29,9 +29,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const saved = await prisma.contactMessage.create({
-      data: { name, email, topic, message },
-    });
+    const saved = await createContactMessage({ name, email, topic, message });
 
     return NextResponse.json(
       {
@@ -59,10 +57,6 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const messages = await prisma.contactMessage.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
-
+  const messages = await listContactMessages(100);
   return NextResponse.json({ success: true, data: messages });
 }

@@ -239,10 +239,23 @@ export default function ScamResultCard({ result, onReset }: ScamResultCardProps)
 
         {(result.has_image || result.extracted_text) && (
           <div className="p-5 sm:p-6 rounded-[var(--radius-md)] bg-[var(--surface)] space-y-4">
-            <h3 className="text-base font-semibold text-[var(--text)] flex items-center gap-2">
-              <ScanText className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
-              What we read from your screenshot
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-[var(--text)] flex items-center gap-2">
+                <ScanText className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+                What we read from your screenshot
+              </h3>
+              {result.image_url && (
+                <a
+                  href={result.image_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  Saved in Google Drive
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-start">
               {result.image_preview && (

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
-import { Flag, CheckCircle2, AlertCircle, ChevronDown, ArrowRight } from "lucide-react";
+import { Flag, CheckCircle2, AlertCircle, ChevronDown, ArrowRight, UploadCloud, X } from "lucide-react";
 
 const scamCategories = [
   "Fake job",
@@ -28,6 +28,13 @@ export default function ReportPage() {
     category: "",
     country: "",
   });
+  const [evidenceImage, setEvidenceImage] = useState<{
+    dataUrl: string;
+    base64: string;
+    mimeType: string;
+    fileName: string;
+  } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [user, setUser] = useState<UserState | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -91,6 +98,8 @@ export default function ReportPage() {
           reportedMessage: form.reportedMessage.trim(),
           category: form.category || undefined,
           country: form.country.trim() || undefined,
+          imageBase64: evidenceImage?.base64,
+          imageMimeType: evidenceImage?.mimeType,
         }),
       });
 
@@ -107,6 +116,8 @@ export default function ReportPage() {
 
       setSuccess(true);
       setForm({ reportedMessage: "", category: "", country: "" });
+      setEvidenceImage(null);
+      if (fileRef.current) fileRef.current.value = "";
     } catch {
       setError("Network error while sending your report. Try again.");
     } finally {
@@ -268,6 +279,68 @@ export default function ReportPage() {
                 className="field-input"
               />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <label htmlFor="report-screenshot" className="text-sm font-semibold text-[var(--text)]">
+                Evidence screenshot (optional — saved to Google Drive)
+              </label>
+              <span className="text-xs text-[var(--text-muted)]">PNG, JPG, WebP</span>
+            </div>
+            <input
+              id="report-screenshot"
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                if (file.size > 10 * 1024 * 1024) {
+                  setError("Image size must be under 10 MB.");
+                  return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => {
+                  const dataUrl = reader.result as string;
+                  setEvidenceImage({
+                    dataUrl,
+                    base64: dataUrl.split(",")[1] || "",
+                    mimeType: file.type || "image/png",
+                    fileName: file.name,
+                  });
+                };
+                reader.readAsDataURL(file);
+              }}
+            />
+            {evidenceImage ? (
+              <div className="p-3 rounded-[var(--radius-md)] border border-[var(--line-strong)] bg-[var(--bg)] flex items-center justify-between gap-3">
+                <span className="text-sm font-medium text-[var(--text)] truncate">
+                  {evidenceImage.fileName}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEvidenceImage(null);
+                    if (fileRef.current) fileRef.current.value = "";
+                  }}
+                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--line-strong)] cursor-pointer"
+                  aria-label="Remove screenshot"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="w-full min-h-[56px] px-4 py-3 rounded-[var(--radius-md)] border border-dashed border-[var(--line-strong)] bg-[var(--bg)] hover:border-[var(--accent)] text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text)] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <UploadCloud className="h-4 w-4" aria-hidden="true" />
+                Attach screenshot evidence
+              </button>
+            )}
           </div>
 
           {error && (

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { createFeedback, scamCheckExists } from "@/lib/storage";
 import { FeedbackRequest } from "@/types/fraudshield";
 
 export async function POST(req: NextRequest) {
@@ -14,23 +14,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const scamCheck = await prisma.scamCheck.findUnique({
-      where: { id: scamCheckId },
-    });
-
-    if (!scamCheck) {
+    const exists = await scamCheckExists(scamCheckId);
+    if (!exists) {
       return NextResponse.json(
         { success: false, error: "Scan record could not be found." },
         { status: 404 }
       );
     }
 
-    await prisma.feedback.create({
-      data: {
-        scamCheckId,
-        userRating,
-        userComment: userComment?.trim() || null,
-      },
+    await createFeedback({
+      scamCheckId,
+      userRating,
+      userComment: userComment?.trim() || null,
     });
 
     return NextResponse.json({

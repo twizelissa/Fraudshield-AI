@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { prisma } from "@/lib/db";
 import {
   SESSION_COOKIE,
   createSessionToken,
   getSessionCookieOptions,
   isAdminEmail,
 } from "@/lib/auth";
+import { upsertOAuthUser } from "@/lib/storage";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -23,10 +23,11 @@ export async function GET(request: Request) {
         email.split("@")[0];
       const role = isAdminEmail(email) ? "admin" : "user";
 
-      const dbUser = await prisma.user.upsert({
-        where: { email },
-        update: { fullName: name, role },
-        create: { email, fullName: name, provider: "google", role },
+      const dbUser = await upsertOAuthUser({
+        email,
+        fullName: name,
+        provider: "google",
+        role,
       });
 
       const token = createSessionToken({

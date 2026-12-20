@@ -2,38 +2,40 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 let cachedAdminClient: SupabaseClient | null = null;
 
-export function isSupabaseStorageConfigured(): boolean {
-  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
-  const key = (
+function getServerSupabaseKey(): string {
+  return (
+    process.env.SUPABASE_SECRET_KEY ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
     ""
   ).trim();
+}
+
+export function isSupabaseStorageConfigured(): boolean {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+  const key = getServerSupabaseKey();
 
   return Boolean(
     url &&
       key &&
       url.startsWith("https://") &&
       !url.includes("your-project") &&
-      !key.includes("your-anon-key") &&
-      !key.includes("your-supabase")
+      !key.includes("your-supabase") &&
+      !key.includes("your-service-role") &&
+      !key.includes("your-secret")
   );
 }
 
 /**
  * Server-side Supabase client for main application storage.
- * Uses SUPABASE_SERVICE_ROLE_KEY when provided (bypasses RLS for server API routes),
- * falling back to NEXT_PUBLIC_SUPABASE_ANON_KEY if service role is omitted.
+ * Requires SUPABASE_SECRET_KEY (sb_secret_...) or SUPABASE_SERVICE_ROLE_KEY
+ * so RLS-protected public tables remain locked down from browser clients.
  */
 export function getSupabaseAdminClient(): SupabaseClient | null {
   if (!isSupabaseStorageConfigured()) return null;
   if (cachedAdminClient) return cachedAdminClient;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!.trim();
-  const key = (
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  ).trim();
+  const key = getServerSupabaseKey();
 
   cachedAdminClient = createClient(url, key, {
     auth: {

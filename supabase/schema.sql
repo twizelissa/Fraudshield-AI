@@ -67,7 +67,15 @@ create table if not exists public.contact_messages (
 create index if not exists idx_scam_checks_created_at on public.scam_checks (created_at desc);
 create index if not exists idx_scam_reports_created_at on public.scam_reports (created_at desc);
 create index if not exists idx_scam_reports_category on public.scam_reports (category);
+create index if not exists idx_feedback_scam_check_id on public.feedback (scam_check_id);
 create index if not exists idx_contact_messages_created_at on public.contact_messages (created_at desc);
+
+-- Lock down direct Data API access; FraudShield server API routes use SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY
+alter table public.users enable row level security;
+alter table public.scam_checks enable row level security;
+alter table public.scam_reports enable row level security;
+alter table public.feedback enable row level security;
+alter table public.contact_messages enable row level security;
 
 -- Optional starter scam reports (safe to re-run)
 insert into public.scam_reports (id, reported_message, category, country, user_email, upvotes)

@@ -11,11 +11,15 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/";
+  const callbackError =
+    searchParams.get("error") === "auth_callback_failed"
+      ? "Google sign-in could not be completed. Please try again."
+      : null;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(callbackError);
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();

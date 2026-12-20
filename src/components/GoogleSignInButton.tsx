@@ -95,6 +95,25 @@ export default function GoogleSignInButton({
     if (hasRealSupabase()) {
       setOauthLoading(true);
       try {
+        const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+        const supabaseAnonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+        const settingsRes = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+          headers: { apikey: supabaseAnonKey },
+        }).catch(() => null);
+
+        if (settingsRes?.ok) {
+          const settings = (await settingsRes.json().catch(() => null)) as {
+            external?: { google?: boolean };
+          } | null;
+          if (settings?.external && settings.external.google === false) {
+            setSetupHint(
+              "Google provider is not enabled in Supabase yet. Enable Google under Authentication → Providers in your Supabase dashboard (or set NEXT_PUBLIC_GOOGLE_CLIENT_ID in .env.local)."
+            );
+            setOauthLoading(false);
+            return;
+          }
+        }
+
         const supabase = createClient();
         const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
         const { error } = await supabase.auth.signInWithOAuth({

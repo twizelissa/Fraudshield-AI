@@ -1383,3 +1383,380 @@ export async function addReportedSocialChange(input: {
     lastCheckedAt: updated.last_checked_at,
   };
 }
+
+
+// ============================================================================
+// B2B / GOV SHIELD API KEYS & COMPLIANCE AUDIT LOGS
+// ============================================================================
+
+export interface StoredApiKey {
+  id: string;
+  userEmail: string;
+  organization: string;
+  name: string;
+  keyPrefix: string;
+  plan: string;
+  monthlyQuota: number;
+  callsUsed: number;
+  isActive: boolean;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+export interface StoredApiAuditLog {
+  id: string;
+  apiKeyId: string | null;
+  userEmail: string | null;
+  organization: string;
+  channel: string;
+  decision: string;
+  riskScore: number;
+  reasonCodes: string[];
+  piiTypes: string[];
+  redactedPreview: string;
+  latencyMs: number;
+  createdAt: string;
+}
+
+export function hashApiKey(rawKey: string): string {
+  return crypto.createHash("sha256").update(rawKey.trim()).digest("hex");
+}
+
+export async function createUserApiKey(input: {
+  userEmail: string;
+  organization: string;
+  name: string;
+  plan?: string;
+}): Promise<{ record: StoredApiKey; rawKey: string }> {
+  const normalized = input.userEmail.trim().toLowerCase();
+  const plan = input.plan || "sandbox";
+  const monthlyQuota = plan === "enterprise" ? 100000 : plan === "growth" ? 25000 : 1000;
+  const rawKey = `fs_live_${crypto.randomBytes(20).toString("hex")}`;
+  const keyPrefix = rawKey.slice(0, 16);
+  const keyHash = hashApiKey(rawKey);
+  const id = newId("key");
+  const nowIso = new Date().toISOString();
+
+  const sb = getSupabaseAdminClient();
+  if (sb) {
+    const { data, error } = await sb
+      .from("api_keys")
+      .insert({
+        id,
+        user_email: normalized,
+        organization: input.organization.trim() || "Independent Developer",
+        name: input.name.trim() || "Production Key",
+        key_prefix: keyPrefix,
+        key_hash: keyHash,
+        plan,
+        monthly_quota: monthlyQuota,
+        calls_used: 0,
+        is_active: true,
+        created_at: nowIso,
+      })
+      .select("*")
+      .single();
+
+    if (!error && data) {
+      return {
+        rawKey,
+        record: {
+          id: data.id,
+          userEmail: data.user_email,
+          organization: data.organization,
+          name: data.name,
+          keyPrefix: data.key_prefix,
+          plan: data.plan,
+          monthlyQuota: Number(data.monthly_quota),
+          callsUsed: Number(data.calls_used),
+          isActive: Boolean(data.is_active),
+          lastUsedAt: data.last_used_at ?? null,
+          createdAt: data.created_at,
+        },
+      };
+    }
+  }
+
+  const row = await prisma.apiKey.create({
+    data: {
+      id,
+      userEmail: normalized,
+      organization: input.organization.trim() || "Independent Developer",
+      name: input.name.trim() || "Production Key",
+      keyPrefix,
+      keyHash,
+      plan,
+      monthlyQuota,
+      callsUsed: 0,
+      isActive: true,
+    },
+  });
+
+  return {
+    rawKey,
+    record: {
+      id: row.id,
+      userEmail: row.userEmail,
+      organization: row.organization,
+      name: row.name,
+      keyPrefix: row.keyPrefix,
+      plan: row.plan,
+      monthlyQuota: row.monthlyQuota,
+      callsUsed: row.callsUsed,
+      isActive: row.isActive,
+      lastUsedAt: row.lastUsedAt ? row.lastUsedAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+    },
+  };
+}
+
+export async function listUserApiKeys(userEmail: string): Promise<StoredApiKey[]> {
+  const normalized = userEmail.trim().toLowerCase();
+  const sb = getSupabaseAdminClient();
+  if (sb) {
+    const { data, error } = await sb
+      .from("api_keys")
+      .select("*")
+      .eq("user_email", normalized)
+      .order("created_at", { ascending: false })
+      .limit(30);
+    if (!error && data) {
+      return data.map((d) => ({
+        id: d.id,
+        userEmail: d.user_email,
+        organization: d.organization,
+        name: d.name,
+        keyPrefix: d.key_prefix,
+        plan: d.plan,
+        monthlyQuota: Number(d.monthly_quota),
+        callsUsed: Number(d.calls_used),
+        isActive: Boolean(d.is_active),
+        lastUsedAt: d.last_used_at ?? null,
+        createdAt: d.created_at,
+      }));
+    }
+  }
+
+  const rows = await prisma.apiKey
+    .findMany({ where: { userEmail: normalized }, orderBy: { createdAt: "desc" }, take: 30 })
+    .catch(() => []);
+  return rows.map((d) => ({
+    id: d.id,
+    userEmail: d.userEmail,
+    organization: d.organization,
+    name: d.name,
+    keyPrefix: d.keyPrefix,
+    plan: d.plan,
+    monthlyQuota: d.monthlyQuota,
+    callsUsed: d.callsUsed,
+    isActive: d.isActive,
+    lastUsedAt: d.lastUsedAt ? d.lastUsedAt.toISOString() : null,
+    createdAt: d.createdAt.toISOString(),
+  }));
+}
+
+export async function verifyAndConsumeApiKey(
+  rawKey: string
+): Promise<{ ok: true; key: StoredApiKey } | { ok: false; status: number; error: string }> {
+  const keyHash = hashApiKey(rawKey);
+  const nowIso = new Date().toISOString();
+  const sb = getSupabaseAdminClient();
+
+  if (sb) {
+    const { data, error } = await sb
+      .from("api_keys")
+      .select("*")
+      .eq("key_hash", keyHash)
+      .maybeSingle();
+
+    if (error || !data) {
+      return { ok: false, status: 401, error: "Invalid API key." };
+    }
+    if (!data.is_active) {
+      return { ok: false, status: 403, error: "This API key has been revoked." };
+    }
+    if (Number(data.calls_used) >= Number(data.monthly_quota)) {
+      return { ok: false, status: 429, error: "Monthly API quota exceeded. Upgrade plan for higher volume." };
+    }
+
+    const nextUsed = Number(data.calls_used) + 1;
+    await sb
+      .from("api_keys")
+      .update({ calls_used: nextUsed, last_used_at: nowIso })
+      .eq("id", data.id);
+
+    return {
+      ok: true,
+      key: {
+        id: data.id,
+        userEmail: data.user_email,
+        organization: data.organization,
+        name: data.name,
+        keyPrefix: data.key_prefix,
+        plan: data.plan,
+        monthlyQuota: Number(data.monthly_quota),
+        callsUsed: nextUsed,
+        isActive: true,
+        lastUsedAt: nowIso,
+        createdAt: data.created_at,
+      },
+    };
+  }
+
+  const row = await prisma.apiKey.findUnique({ where: { keyHash } }).catch(() => null);
+  if (!row) return { ok: false, status: 401, error: "Invalid API key." };
+  if (!row.isActive) return { ok: false, status: 403, error: "This API key has been revoked." };
+  if (row.callsUsed >= row.monthlyQuota) {
+    return { ok: false, status: 429, error: "Monthly API quota exceeded." };
+  }
+
+  const updated = await prisma.apiKey.update({
+    where: { id: row.id },
+    data: { callsUsed: { increment: 1 }, lastUsedAt: new Date() },
+  });
+
+  return {
+    ok: true,
+    key: {
+      id: updated.id,
+      userEmail: updated.userEmail,
+      organization: updated.organization,
+      name: updated.name,
+      keyPrefix: updated.keyPrefix,
+      plan: updated.plan,
+      monthlyQuota: updated.monthlyQuota,
+      callsUsed: updated.callsUsed,
+      isActive: updated.isActive,
+      lastUsedAt: updated.lastUsedAt ? updated.lastUsedAt.toISOString() : null,
+      createdAt: updated.createdAt.toISOString(),
+    },
+  };
+}
+
+export async function revokeUserApiKey(id: string, userEmail: string): Promise<boolean> {
+  const normalized = userEmail.trim().toLowerCase();
+  const sb = getSupabaseAdminClient();
+  if (sb) {
+    const { error } = await sb
+      .from("api_keys")
+      .update({ is_active: false })
+      .eq("id", id)
+      .eq("user_email", normalized);
+    if (!error) return true;
+  }
+
+  try {
+    await prisma.apiKey.updateMany({
+      where: { id, userEmail: normalized },
+      data: { isActive: false },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function createApiAuditLog(input: {
+  apiKeyId?: string | null;
+  userEmail?: string | null;
+  organization: string;
+  channel: string;
+  decision: string;
+  riskScore: number;
+  reasonCodes: string[];
+  piiTypes: string[];
+  redactedPreview: string;
+  latencyMs: number;
+}): Promise<string> {
+  const id = newId("aud");
+  const sb = getSupabaseAdminClient();
+  if (sb) {
+    const { data, error } = await sb
+      .from("api_audit_logs")
+      .insert({
+        id,
+        api_key_id: input.apiKeyId ?? null,
+        user_email: input.userEmail ? input.userEmail.trim().toLowerCase() : null,
+        organization: input.organization,
+        channel: input.channel,
+        decision: input.decision,
+        risk_score: input.riskScore,
+        reason_codes: input.reasonCodes,
+        pii_types: input.piiTypes,
+        redacted_preview: input.redactedPreview.slice(0, 240),
+        latency_ms: input.latencyMs,
+      })
+      .select("id")
+      .single();
+    if (!error && data?.id) return data.id;
+  }
+
+  const row = await prisma.apiAuditLog
+    .create({
+      data: {
+        id,
+        apiKeyId: input.apiKeyId ?? null,
+        userEmail: input.userEmail ? input.userEmail.trim().toLowerCase() : null,
+        organization: input.organization,
+        channel: input.channel,
+        decision: input.decision,
+        riskScore: input.riskScore,
+        reasonCodes: JSON.stringify(input.reasonCodes),
+        piiTypes: JSON.stringify(input.piiTypes),
+        redactedPreview: input.redactedPreview.slice(0, 240),
+        latencyMs: input.latencyMs,
+      },
+    })
+    .catch(() => null);
+  return row?.id || id;
+}
+
+export async function listUserApiAuditLogs(
+  userEmail: string,
+  take = 30
+): Promise<StoredApiAuditLog[]> {
+  const normalized = userEmail.trim().toLowerCase();
+  const sb = getSupabaseAdminClient();
+  if (sb) {
+    const { data, error } = await sb
+      .from("api_audit_logs")
+      .select("*")
+      .eq("user_email", normalized)
+      .order("created_at", { ascending: false })
+      .limit(take);
+    if (!error && data) {
+      return data.map((r) => ({
+        id: r.id,
+        apiKeyId: r.api_key_id ?? null,
+        userEmail: r.user_email ?? null,
+        organization: r.organization,
+        channel: r.channel,
+        decision: r.decision,
+        riskScore: Number(r.risk_score),
+        reasonCodes: parseJsonStringArray(r.reason_codes),
+        piiTypes: parseJsonStringArray(r.pii_types),
+        redactedPreview: r.redacted_preview,
+        latencyMs: Number(r.latency_ms),
+        createdAt: r.created_at,
+      }));
+    }
+  }
+
+  const rows = await prisma.apiAuditLog
+    .findMany({ where: { userEmail: normalized }, orderBy: { createdAt: "desc" }, take })
+    .catch(() => []);
+  return rows.map((r) => ({
+    id: r.id,
+    apiKeyId: r.apiKeyId ?? null,
+    userEmail: r.userEmail ?? null,
+    organization: r.organization,
+    channel: r.channel,
+    decision: r.decision,
+    riskScore: r.riskScore,
+    reasonCodes: parseJsonStringArray(r.reasonCodes),
+    piiTypes: parseJsonStringArray(r.piiTypes),
+    redactedPreview: r.redactedPreview,
+    latencyMs: r.latencyMs,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}

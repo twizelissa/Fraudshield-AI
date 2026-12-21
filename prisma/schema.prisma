@@ -93,3 +93,33 @@ model SocialAccountSnapshot {
 
   @@unique([platform, handle])
 }
+
+model ApiKey {
+  id           String    @id @default(cuid())
+  userEmail    String
+  organization String
+  name         String
+  keyPrefix    String
+  keyHash      String    @unique
+  plan         String    @default("sandbox")
+  monthlyQuota Int       @default(1000)
+  callsUsed    Int       @default(0)
+  isActive     Boolean   @default(true)
+  lastUsedAt   DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+model ApiAuditLog {
+  id              String   @id @default(cuid())
+  apiKeyId        String?
+  userEmail       String?
+  organization    String
+  channel         String   @default("api")
+  decision        String
+  riskScore       Int
+  reasonCodes     String   @default("[]")
+  piiTypes        String   @default("[]")
+  redactedPreview String
+  latencyMs       Int
+  createdAt       DateTime @default(now())
+}

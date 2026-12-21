@@ -112,3 +112,39 @@ create table if not exists public.social_account_snapshots (
 create index if not exists idx_social_snapshots_stable_id on public.social_account_snapshots (platform, stable_id);
 create index if not exists idx_social_snapshots_last_checked on public.social_account_snapshots (last_checked_at desc);
 alter table public.social_account_snapshots enable row level security;
+
+create table if not exists public.api_keys (
+  id text primary key,
+  user_email text not null,
+  organization text not null,
+  name text not null,
+  key_prefix text not null,
+  key_hash text unique not null,
+  plan text not null default 'sandbox',
+  monthly_quota integer not null default 1000,
+  calls_used integer not null default 0,
+  is_active boolean not null default true,
+  last_used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.api_audit_logs (
+  id text primary key,
+  api_key_id text references public.api_keys(id) on delete set null,
+  user_email text,
+  organization text not null,
+  channel text not null default 'api',
+  decision text not null,
+  risk_score integer not null,
+  reason_codes jsonb not null default '[]'::jsonb,
+  pii_types jsonb not null default '[]'::jsonb,
+  redacted_preview text not null,
+  latency_ms integer not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_api_keys_user_email on public.api_keys (user_email, created_at desc);
+create index if not exists idx_api_audit_logs_api_key_id on public.api_audit_logs (api_key_id);
+create index if not exists idx_api_audit_logs_user_email on public.api_audit_logs (user_email, created_at desc);
+alter table public.api_keys enable row level security;
+alter table public.api_audit_logs enable row level security;

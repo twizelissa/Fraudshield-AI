@@ -13,6 +13,7 @@ import {
   Mail,
   Lock,
   LogOut,
+  Terminal,
 } from "lucide-react";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,12 @@ const toolItems = [
     label: "Social check",
     desc: "TikTok, Instagram & YouTube status & renames",
     icon: Users,
+  },
+  {
+    href: "/developers",
+    label: "Shield API (B2B)",
+    desc: "AI safety & anti-scam API for fintechs & gov",
+    icon: Terminal,
   },
 ];
 
@@ -124,7 +131,7 @@ export default function FraudShieldNav() {
     router.refresh();
   };
 
-  const isToolsActive = ["/check", "/website", "/social"].includes(pathname);
+  const isToolsActive = ["/check", "/website", "/social", "/developers"].includes(pathname);
   const isAboutActive = ["/about", "/contact"].includes(pathname);
   const firstName = user?.name?.split(" ")[0] || user?.email?.split("@")[0] || "Account";
 

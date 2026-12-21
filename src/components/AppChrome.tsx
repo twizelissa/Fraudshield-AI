@@ -67,6 +67,14 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
                 </li>
                 <li>
                   <Link
+                    href="/developers"
+                    className="inline-flex items-center min-h-[44px] text-[var(--text-on-ink-muted)] hover:text-[var(--text-on-ink)] transition-colors cursor-pointer"
+                  >
+                    Shield API (B2B)
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     href="/threats"
                     className="inline-flex items-center min-h-[44px] text-[var(--text-on-ink-muted)] hover:text-[var(--text-on-ink)] transition-colors cursor-pointer"
                   >

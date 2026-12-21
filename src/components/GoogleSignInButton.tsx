@@ -40,7 +40,7 @@ const labelMap = {
 export default function GoogleSignInButton({
   onCredential,
   text = "continue_with",
-  nextPath = "/",
+  nextPath = "/check",
   onError,
 }: {
   onCredential: (credential: string) => void;
@@ -53,12 +53,17 @@ export default function GoogleSignInButton({
   const [oauthLoading, setOauthLoading] = useState(false);
   const [setupHint, setSetupHint] = useState<string | null>(null);
 
+  // Always prefer full Supabase Google OAuth when Supabase is configured
+  // (works reliably across Brave/Chrome/Safari without GSI third-party cookie/tokeninfo issues)
+  const useSupabaseOAuth = hasRealSupabase();
+  const useGsiOnly = !useSupabaseOAuth && Boolean(GOOGLE_CLIENT_ID);
+
   useEffect(() => {
     callback.current = onCredential;
   });
 
   useEffect(() => {
-    if (!GOOGLE_CLIENT_ID) return;
+    if (!useGsiOnly) return;
     const init = () => {
       const google = getGoogle();
       if (!google || !ref.current) return;
@@ -88,11 +93,11 @@ export default function GoogleSignInButton({
     script.async = true;
     script.onload = init;
     document.head.appendChild(script);
-  }, [text]);
+  }, [text, useGsiOnly]);
 
-  const handleFallbackClick = async () => {
+  const handleGoogleOAuthClick = async () => {
     setSetupHint(null);
-    if (hasRealSupabase()) {
+    if (useSupabaseOAuth) {
       setOauthLoading(true);
       try {
         const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
@@ -107,7 +112,7 @@ export default function GoogleSignInButton({
           } | null;
           if (settings?.external && settings.external.google === false) {
             setSetupHint(
-              "Google provider is not enabled in Supabase yet. Enable Google under Authentication → Providers in your Supabase dashboard (or set NEXT_PUBLIC_GOOGLE_CLIENT_ID in .env.local)."
+              "Google provider is not enabled in Supabase yet. Enable Google under Authentication → Providers in your Supabase dashboard."
             );
             setOauthLoading(false);
             return;
@@ -118,7 +123,12 @@ export default function GoogleSignInButton({
         const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
         const { error } = await supabase.auth.signInWithOAuth({
           provider: "google",
-          options: { redirectTo },
+          options: {
+            redirectTo,
+            queryParams: {
+              prompt: "select_account",
+            },
+          },
         });
         if (error) {
           const msg = error.message || "Google sign-in failed.";
@@ -136,11 +146,11 @@ export default function GoogleSignInButton({
     }
 
     setSetupHint(
-      "Google sign-in needs NEXT_PUBLIC_GOOGLE_CLIENT_ID in .env.local (Google Cloud Console → OAuth 2.0 Web Client ID with http://localhost:3000 allowed), then restart the dev server."
+      "Google sign-in requires Supabase Google Auth or NEXT_PUBLIC_GOOGLE_CLIENT_ID in .env.local."
     );
   };
 
-  if (GOOGLE_CLIENT_ID) {
+  if (useGsiOnly) {
     return (
       <div className="w-full flex justify-center min-h-[44px]">
         <div ref={ref} className="flex justify-center" />
@@ -152,7 +162,7 @@ export default function GoogleSignInButton({
     <div className="space-y-2.5 w-full">
       <button
         type="button"
-        onClick={() => void handleFallbackClick()}
+        onClick={() => void handleGoogleOAuthClick()}
         disabled={oauthLoading}
         className="w-full min-h-[44px] px-4 py-2.5 rounded-[var(--radius-md)] border border-[var(--line-strong)] bg-[var(--bg)] hover:bg-[var(--surface-raised)] text-[0.9375rem] font-semibold text-[var(--text)] flex items-center justify-center gap-3 transition-colors cursor-pointer disabled:opacity-50"
       >

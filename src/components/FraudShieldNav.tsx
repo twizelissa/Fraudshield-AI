@@ -18,6 +18,7 @@ interface NavUser {
 
 const navLinks = [
   { href: "/check", label: "AI Workspace" },
+  { href: "/website", label: "Website check" },
   { href: "/threats", label: "Threat feed" },
   { href: "/report", label: "Report" },
   { href: "/about", label: "About" },

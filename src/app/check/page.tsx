@@ -24,6 +24,7 @@ import {
   MessageSquareText,
   ExternalLink,
   ChevronDown,
+  Globe,
 } from "lucide-react";
 import { ScamAnalysis, MessageType, AnalyzeResponse, DomainAgeInfo } from "@/types/fraudshield";
 import ScamResultCard from "@/components/ScamResultCard";
@@ -846,6 +847,13 @@ function ScannerWorkspace() {
       {/* Sidebar Quick Links & User Profile */}
       <div className="border-t border-[var(--line)] p-2.5 space-y-1 shrink-0">
         <div className="grid grid-cols-2 gap-1 pb-1.5">
+          <Link
+            href="/website"
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 rounded-[var(--radius-sm)] text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)] transition-colors"
+          >
+            <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Website check
+          </Link>
           <Link
             href="/threats"
             className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 rounded-[var(--radius-sm)] text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)] transition-colors"

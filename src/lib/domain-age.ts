@@ -152,11 +152,15 @@ function extractRegistrar(rdap: Record<string, unknown>): string | null {
 export async function lookupDomainAge(domain: string): Promise<DomainAgeInfo> {
   const cleanDomain = toRegistrableDomain(domain);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), 10000);
 
   try {
     const res = await fetch(`https://rdap.org/domain/${encodeURIComponent(cleanDomain)}`, {
-      headers: { Accept: "application/rdap+json, application/json" },
+      headers: {
+        Accept: "application/rdap+json, application/json",
+        "User-Agent": "FraudShield/1.0 (+https://fraudshield.app)",
+      },
+      cache: "no-store",
       redirect: "follow",
       signal: controller.signal,
     });

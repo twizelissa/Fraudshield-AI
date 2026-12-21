@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import UserAvatar from "@/components/UserAvatar";
 import type { LiveSocialProbe, SocialChangeEntry, SocialPlatform } from "@/lib/social-check";
 import type { ScamReportItem } from "@/types/fraudshield";
 
@@ -220,7 +221,7 @@ function SocialCheckerInner() {
                 if (error) setError(null);
               }}
               placeholder="Paste a TikTok, Instagram, or YouTube link — or enter @username"
-              className="field-input pl-10"
+              className="field-input !pl-10"
             />
           </div>
 
@@ -286,19 +287,13 @@ function SocialCheckerInner() {
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 min-w-0">
-                {data.probe.avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={data.probe.avatarUrl}
-                    alt={data.record.displayName || data.record.handle}
-                    referrerPolicy="no-referrer"
-                    className="h-12 w-12 rounded-full object-cover border border-[var(--line)] bg-[var(--bg)] shrink-0"
-                  />
-                ) : (
-                  <div className="h-12 w-12 rounded-full bg-[var(--accent)] text-white font-bold flex items-center justify-center shrink-0">
-                    {data.record.handle.charAt(0).toUpperCase()}
-                  </div>
-                )}
+                <UserAvatar
+                  name={data.record.displayName || data.record.handle}
+                  email={data.record.handle}
+                  avatarUrl={data.probe.avatarUrl}
+                  size="md"
+                  className="h-12 w-12"
+                />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-xl font-bold text-[var(--text)] truncate">
@@ -338,6 +333,26 @@ function SocialCheckerInner() {
                 {data.riskLevel} · {data.riskScore}/100
               </span>
             </div>
+
+            {(data.probe.followersText || data.probe.followingText || data.probe.postsOrLikesText) && (
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                {data.probe.followersText && (
+                  <span className="px-3 py-1 rounded-full bg-[var(--bg)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] tabular-nums">
+                    {data.probe.followersText}
+                  </span>
+                )}
+                {data.probe.followingText && (
+                  <span className="px-3 py-1 rounded-full bg-[var(--bg)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] tabular-nums">
+                    {data.probe.followingText}
+                  </span>
+                )}
+                {data.probe.postsOrLikesText && (
+                  <span className="px-3 py-1 rounded-full bg-[var(--bg)] border border-[var(--line)] text-xs font-semibold text-[var(--text)] tabular-nums">
+                    {data.probe.postsOrLikesText}
+                  </span>
+                )}
+              </div>
+            )}
 
             <p className="text-base text-[var(--text)] leading-relaxed">{data.summary}</p>
           </div>
@@ -399,8 +414,20 @@ function SocialCheckerInner() {
                 </div>
                 {data.probe.followersText && (
                   <div className="flex justify-between gap-2">
-                    <dt className="text-[var(--text-muted)]">Audience</dt>
+                    <dt className="text-[var(--text-muted)]">Followers</dt>
                     <dd className="font-semibold text-[var(--text)]">{data.probe.followersText}</dd>
+                  </div>
+                )}
+                {data.probe.followingText && (
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[var(--text-muted)]">Following</dt>
+                    <dd className="font-semibold text-[var(--text)]">{data.probe.followingText}</dd>
+                  </div>
+                )}
+                {data.probe.postsOrLikesText && (
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[var(--text-muted)]">Posts / Likes</dt>
+                    <dd className="font-semibold text-[var(--text)]">{data.probe.postsOrLikesText}</dd>
                   </div>
                 )}
                 {data.probe.joinedText && (

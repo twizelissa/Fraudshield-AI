@@ -157,7 +157,7 @@ function WebsiteCheckInner() {
                 if (error) setError(null);
               }}
               placeholder="Enter a domain or URL, e.g. domarilabs.tech"
-              className="field-input pl-10"
+              className="field-input !pl-10"
               autoComplete="url"
             />
           </div>

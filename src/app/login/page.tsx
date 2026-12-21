@@ -1,26 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import { ArrowRight, Loader2, AlertCircle, Lock, Mail } from "lucide-react";
-import BrainChargerLogo from "@/components/BrainChargerLogo";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight, Loader2, AlertCircle } from "lucide-react";
+import FraudShieldLogo from "@/components/FraudShieldLogo";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
-  const supabase = createClient();
+  const searchParams = useSearchParams();
+  const nextPath = searchParams.get("next") || "/check";
+  const callbackError =
+    searchParams.get("error") === "auth_callback_failed"
+      ? "Google sign-in could not be completed. Please try again."
+      : null;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(callbackError);
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      setError("Please enter your email and password.");
+    if (!email.trim() || !password) {
+      setError("Enter both your email address and password.");
       return;
     }
 
@@ -28,189 +32,166 @@ export default function LoginPage() {
     setError(null);
 
     try {
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+      const res = await fetch("/api/fraudshield/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password }),
       });
 
-      if (signInError) {
-        throw signInError;
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setError(data.error || "Incorrect email or password.");
+        return;
       }
 
-      if (data.user) {
-        router.push("/");
-        router.refresh();
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to sign in. Please check your credentials.";
-      setError(msg);
+      window.dispatchEvent(new Event("fs-auth-changed"));
+      router.push(nextPath);
+      router.refresh();
+    } catch {
+      setError("Network error while signing in. Try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleGoogleLogin = async () => {
-    setGoogleLoading(true);
+  const handleGoogleCredential = async (credential: string) => {
     setError(null);
-
-    try {
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
-      });
-
-      if (oauthError) {
-        throw oauthError;
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to initiate Google sign-in.";
-      setError(msg);
-      setGoogleLoading(false);
+    const res = await fetch("/api/fraudshield/auth/user", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credential }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      window.dispatchEvent(new Event("fs-auth-changed"));
+      router.push(nextPath);
+      router.refresh();
+    } else {
+      setError(data.error || "Google sign-in failed.");
     }
   };
 
   return (
-    <div className="bg-[#F8F6F0] min-h-[85vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md space-y-6 animate-fade-in">
+    <div className="mx-auto max-w-md px-4 sm:px-6 py-16 sm:py-24 space-y-8">
+      <div className="space-y-3">
+        <Link href="/" className="inline-flex items-center gap-2.5 min-h-[44px]">
+          <FraudShieldLogo className="h-8 w-8 text-[var(--accent)]" />
+          <span className="font-[family-name:var(--font-display)] text-lg font-bold text-[var(--text)]">
+            FraudShield
+          </span>
+        </Link>
+        <h1 className="text-3xl font-bold tracking-[-0.02em] text-[var(--text)]">
+          Log in
+        </h1>
+        <p className="text-base text-[var(--text-muted)]">
+          Sign in to report scams and manage your FraudShield account.
+        </p>
+      </div>
 
-        {/* Brand header */}
-        <div className="text-center space-y-2">
-          <Link href="/" className="inline-flex items-center gap-2 group mb-2">
-            <BrainChargerLogo className="h-8 w-8 text-[#0B6A3B] group-hover:scale-105 transition-transform" />
-            <span className="text-xl font-extrabold tracking-tight text-black">
-              FraudShield
-            </span>
-          </Link>
-          <h1 className="text-2xl font-extrabold text-black tracking-tight">
-            Log In
-          </h1>
-          <p className="text-xs text-black/70 font-medium">
-            Sign in to check messages, submit reports, and protect others.
-          </p>
+      <div className="p-6 sm:p-8 rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] space-y-6">
+        <div className="space-y-4">
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            text="signin_with"
+            nextPath={nextPath}
+            onError={setError}
+          />
+          <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
+            <span className="h-px flex-1 bg-[var(--line)]" />
+            <span>or use email</span>
+            <span className="h-px flex-1 bg-[var(--line)]" />
+          </div>
         </div>
 
-        {/* Main Auth Card */}
-        <div className="card-editorial p-6 sm:p-8 bg-white border border-[#E5E0D8] rounded-2xl shadow-xs space-y-6">
-
-          {/* Google Sign-in button */}
-          <button
-            type="button"
-            onClick={handleGoogleLogin}
-            disabled={googleLoading || loading}
-            className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border border-[#E5E0D8] bg-white hover:bg-[#FAF8F5] text-xs font-bold text-black transition-all shadow-2xs cursor-pointer disabled:opacity-50"
-          >
-            {googleLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin text-[#0B6A3B]" />
-            ) : (
-              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                />
-              </svg>
-            )}
-            <span>Continue with Google</span>
-          </button>
-
-          {/* Divider */}
-          <div className="relative flex items-center justify-center">
-            <div className="border-t border-[#E5E0D8] w-full" />
-            <span className="bg-white px-3 text-[11px] font-bold text-black/40 uppercase tracking-wider">
-              or with email
-            </span>
-            <div className="border-t border-[#E5E0D8] w-full" />
+        <form onSubmit={handleEmailLogin} className="space-y-4" noValidate>
+          <div className="space-y-1.5">
+            <label htmlFor="login-email" className="block text-sm font-semibold text-[var(--text)]">
+              Email address
+            </label>
+            <input
+              id="login-email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder="you@example.com"
+              required
+              className="field-input"
+            />
           </div>
 
-          {/* Error Banner */}
+          <div className="space-y-1.5">
+            <label htmlFor="login-password" className="block text-sm font-semibold text-[var(--text)]">
+              Password
+            </label>
+            <input
+              id="login-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder="Enter your password"
+              required
+              className="field-input"
+            />
+          </div>
+
           {error && (
-            <div className="flex items-start gap-2 p-3 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] text-xs font-semibold animate-scale-in">
-              <AlertCircle className="h-4 w-4 shrink-0 text-[#DC2626] mt-0.5" />
+            <div
+              role="alert"
+              className="flex items-start gap-2 p-3.5 rounded-[var(--radius-sm)] bg-[var(--danger-surface)] border border-[var(--danger-line)] text-sm font-medium text-[var(--danger)]"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Form */}
-          <form onSubmit={handleEmailLogin} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-black mb-1">
-                Email Address
-              </label>
-              <div className="relative">
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.com"
-                  required
-                  className="w-full rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] px-3.5 py-2.5 pl-9 text-xs text-black placeholder:text-black/40 focus:border-[#0B6A3B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B6A3B]/10 transition-all font-medium"
-                />
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-black/50" />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-bold text-black">
-                  Password
-                </label>
-              </div>
-              <div className="relative">
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  className="w-full rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] px-3.5 py-2.5 pl-9 text-xs text-black placeholder:text-black/40 focus:border-[#0B6A3B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B6A3B]/10 transition-all font-medium"
-                />
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-black/50" />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading || googleLoading}
-              className="w-full btn-pine py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition-all disabled:opacity-50"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Signing in...
-                </>
-              ) : (
-                <>
-                  Sign In
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </>
-              )}
-            </button>
-          </form>
-
-        </div>
-
-        {/* Footer switch to sign up */}
-        <p className="text-center text-xs text-black font-medium">
-          Don&apos;t have an account?{" "}
-          <Link href="/signup" className="font-bold text-[#0B6A3B] hover:underline">
-            Sign up here
-          </Link>
-        </p>
-
+          <button type="submit" disabled={loading} className="btn-primary w-full">
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Signing in…
+              </>
+            ) : (
+              <>
+                Sign in
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </form>
       </div>
+
+      <p className="text-sm text-[var(--text-muted)]">
+        New to FraudShield?{" "}
+        <Link
+          href={`/signup${nextPath !== "/check" ? `?next=${encodeURIComponent(nextPath)}` : ""}`}
+          className="font-semibold text-[var(--accent)] hover:underline"
+        >
+          Create an account
+        </Link>
+      </p>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-md px-4 py-20 text-base text-[var(--text-muted)]">
+          Loading sign-in…
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

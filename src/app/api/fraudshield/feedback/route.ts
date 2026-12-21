@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { createFeedback, scamCheckExists } from "@/lib/storage";
 import { FeedbackRequest } from "@/types/fraudshield";
 
 export async function POST(req: NextRequest) {
@@ -14,34 +14,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verify the scam check exists
-    const scamCheck = await prisma.scamCheck.findUnique({
-      where: { id: scamCheckId },
-    });
-
-    if (!scamCheck) {
+    const exists = await scamCheckExists(scamCheckId);
+    if (!exists) {
       return NextResponse.json(
-        { success: false, error: "Scam check not found." },
+        { success: false, error: "Scan record could not be found." },
         { status: 404 }
       );
     }
 
-    await prisma.feedback.create({
-      data: {
-        scamCheckId,
-        userRating,
-        userComment: userComment ?? null,
-      },
+    await createFeedback({
+      scamCheckId,
+      userRating,
+      userComment: userComment?.trim() || null,
     });
 
     return NextResponse.json({
       success: true,
-      message: "Thank you for your feedback!",
+      message: "Feedback recorded. Thank you.",
     });
   } catch (error) {
     console.error("Feedback error:", error);
     return NextResponse.json(
-      { success: false, error: "Failed to submit feedback. Please try again." },
+      { success: false, error: "Could not save feedback. Try again." },
       { status: 500 }
     );
   }

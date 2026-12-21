@@ -1,129 +1,110 @@
-import {
-  GraduationCap,
-  Briefcase,
-  Building2,
-  Smartphone,
-  Info,
-} from "lucide-react";
+import Link from "next/link";
+import Image from "next/image";
 import type { Metadata } from "next";
+import { ArrowRight } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "About FraudShield — Scam Prevention",
-  description: "Learn how FraudShield identifies scam messages, fake jobs, and suspicious offers.",
+  title: "About FraudShield",
+  description:
+    "How FraudShield verifies suspicious messages, screenshots, and offers.",
 };
 
-const userGroups = [
+const signals = [
   {
-    icon: GraduationCap,
-    title: "Students",
-    desc: "Fake scholarships and grant applications.",
+    name: "Upfront fee demands",
+    detail: "Registration fees, refundable starter kits, or crypto deposits required before receiving a job, grant, or parcel.",
   },
   {
-    icon: Briefcase,
-    title: "Job Seekers",
-    desc: "Remote work offers demanding advance equipment or training fees.",
+    name: "Credential harvesting",
+    detail: "Requests for passwords, one-time passcodes (OTPs), national ID photos, or bank account PINs.",
   },
   {
-    icon: Building2,
-    title: "Businesses",
-    desc: "Unsolicited grant offers and partnership proposals.",
+    name: "Artificial urgency",
+    detail: "24-hour suspension threats, countdown timers, or pressure to pay before telling anyone else.",
   },
   {
-    icon: Smartphone,
-    title: "General Public",
-    desc: "Urgent SMS, WhatsApp, and email payment demands.",
+    name: "Spoofed channels",
+    detail: "Government offices, banks, or global employers writing from free webmail or personal WhatsApp numbers.",
   },
-];
-
-const detectionSignals = [
-  { label: "Upfront Fees", desc: "Demands for registration or deposit payments before receiving funds." },
-  { label: "Data Harvesting", desc: "Requests for passwords, OTP codes, banking credentials, or ID numbers." },
-  { label: "Urgency Pressure", desc: "Phrases like 'limited slots', 'act now', or 'immediate payment'." },
-  { label: "Unrealistic Offers", desc: "Guaranteed high income with zero experience required." },
-  { label: "Unverified Domains", desc: "Official organizations messaging from free webmail addresses." },
-  { label: "Vague Details", desc: "Generic greetings and unverifiable sender identity." },
+  {
+    name: "Screenshot & seal inspection",
+    detail: "Optical text extraction paired with visual review of counterfeit letterheads, watermarks, and payment links.",
+  },
+  {
+    name: "Community precedent matching",
+    detail: "Cross-checking every scan against verified scam reports already submitted by FraudShield users.",
+  },
 ];
 
 export default function AboutPage() {
   return (
-    <div className="bg-[#F8F6F0] min-h-screen px-4 py-10">
-      <div className="mx-auto max-w-4xl space-y-10 animate-fade-in">
-        {/* Header - concise */}
-        <div className="text-center max-w-lg mx-auto">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-black tracking-tight">
-            About FraudShield
-          </h1>
-          <p className="text-black text-xs sm:text-sm font-medium mt-1">
-            Fast, reliable detection for digital scams and social engineering attacks.
+    <div className="bg-[var(--bg)]">
+      <section className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 pt-12 pb-16 sm:pt-16 sm:pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-7 space-y-5">
+            <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.025em] leading-[1.08] text-[var(--text)]">
+              Plain-language scam verification for everyone.
+            </h1>
+            <p className="text-base sm:text-lg text-[var(--text-muted)] leading-relaxed max-w-[56ch]">
+              FraudShield helps students, job seekers, and everyday phone users verify suspicious messages and screenshots before losing money or personal data.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link href="/check" className="btn-primary text-sm">
+                Try the scanner
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link href="/threats" className="btn-secondary text-sm">
+                Browse threat feed
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5">
+            <div className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface)]">
+              <Image
+                src="/images/hero-shield.jpg"
+                alt="FraudShield architectural navy shield deflecting a crimson phishing hook"
+                width={1200}
+                height={900}
+                className="w-full h-auto block object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-[var(--surface)] py-16 sm:py-20">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="max-w-[54ch] space-y-2">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[var(--text)]">
+              What every scan checks
+            </h2>
+            <p className="text-base text-[var(--text-muted)]">
+              Each submission is scored from 0 to 100 and explained in plain sentences you can act on immediately.
+            </p>
+          </div>
+
+          <dl className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+            {signals.map((item) => (
+              <div
+                key={item.name}
+                className="py-5 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-baseline"
+              >
+                <dt className="md:col-span-4 text-base font-semibold text-[var(--text)]">
+                  {item.name}
+                </dt>
+                <dd className="md:col-span-8 text-[0.9375rem] text-[var(--text-muted)] leading-relaxed">
+                  {item.detail}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <p className="text-sm text-[var(--text-muted)] max-w-[65ch] leading-relaxed">
+            FraudShield provides risk guidance to help you spot social engineering faster. Always confirm major financial, employment, or academic requests directly on the organization’s official website.
           </p>
         </div>
-
-        {/* 3 Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {[
-            { stat: "$10B+", label: "Annual Global Scam Losses" },
-            { stat: "90%", label: "Attacks Delivered via SMS & Email" },
-            { stat: "24/7", label: "Instant Security Verification" },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className="card-editorial p-4 rounded-xl border border-[#E5E0D8] bg-white text-center shadow-xs"
-            >
-              <div className="text-2xl font-extrabold text-black tracking-tight">{item.stat}</div>
-              <div className="text-xs font-bold text-black mt-0.5">{item.label}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Who It Protects */}
-        <div className="card-editorial p-6 rounded-2xl bg-white border border-[#E5E0D8] space-y-4 shadow-xs">
-          <h2 className="text-sm font-extrabold text-black uppercase tracking-wider border-b border-[#E5E0D8] pb-3">
-            Who FraudShield Protects
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {userGroups.map((group) => (
-              <div
-                key={group.title}
-                className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E5E0D8] flex items-start gap-3"
-              >
-                <div className="h-8 w-8 rounded-lg bg-white border border-[#E5E0D8] flex items-center justify-center text-[#0B6A3B] shrink-0 mt-0.5">
-                  <group.icon className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-black text-xs">{group.title}</h3>
-                  <p className="text-xs text-black font-medium leading-relaxed mt-0.5">{group.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Signals */}
-        <div className="card-editorial p-6 rounded-2xl bg-white border border-[#E5E0D8] space-y-4 shadow-xs">
-          <h2 className="text-sm font-extrabold text-black uppercase tracking-wider border-b border-[#E5E0D8] pb-3">
-            What We Check For
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {detectionSignals.map((item, i) => (
-              <div key={item.label} className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E5E0D8]">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="step-number text-[10px] w-5 h-5">{i + 1}</span>
-                  <h4 className="font-bold text-black text-xs">{item.label}</h4>
-                </div>
-                <p className="text-xs text-black font-medium leading-relaxed pl-7">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Disclaimer */}
-        <div className="p-4 rounded-xl border border-[#FDE68A] bg-[#FEF3C7]/25 text-xs text-black font-medium leading-relaxed flex items-start gap-2.5">
-          <Info className="h-4 w-4 text-[#D97706] shrink-0 mt-0.5" />
-          <span>
-            FraudShield provides risk assessments for educational safety. Always verify financial or employment opportunities directly through verified corporate websites or government registries.
-          </span>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }

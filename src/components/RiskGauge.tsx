@@ -8,37 +8,63 @@ interface RiskGaugeProps {
   size?: number;
 }
 
-function getGaugeColor(score: number) {
-  if (score <= 30) return "#16A34A"; // Crisp pine green
-  if (score <= 70) return "#D97706"; // Warm amber
-  return "#DC2626"; // Crimson
+function getGaugeToken(score: number) {
+  if (score <= 30) {
+    return {
+      stroke: "var(--safe)",
+      bg: "var(--safe-surface)",
+      text: "var(--safe)",
+      border: "var(--safe-line)",
+    };
+  }
+  if (score <= 70) {
+    return {
+      stroke: "var(--caution)",
+      bg: "var(--caution-surface)",
+      text: "var(--caution)",
+      border: "var(--caution-line)",
+    };
+  }
+  return {
+    stroke: "var(--danger)",
+    bg: "var(--danger-surface)",
+    text: "var(--danger)",
+    border: "var(--danger-line)",
+  };
 }
 
-export default function RiskGauge({ score, riskLevel, size = 160 }: RiskGaugeProps) {
-  const [animatedScore, setAnimatedScore] = useState(0);
+export default function RiskGauge({ score, riskLevel, size = 152 }: RiskGaugeProps) {
+  const [displayScore, setDisplayScore] = useState(score);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      let current = 0;
-      const step = score / 40;
-      const interval = setInterval(() => {
-        current = Math.min(current + step, score);
-        setAnimatedScore(Math.round(current));
-        if (current >= score) clearInterval(interval);
-      }, 20);
-      return () => clearInterval(interval);
-    }, 300);
-    return () => clearTimeout(timer);
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReduced) {
+      const t = setTimeout(() => setDisplayScore(score), 0);
+      return () => clearTimeout(t);
+    }
+
+    let frame = 0;
+    const totalFrames = 18;
+    const interval = setInterval(() => {
+      frame += 1;
+      const progress = Math.min(1, frame / totalFrames);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplayScore(Math.round(score * eased));
+      if (frame >= totalFrames) clearInterval(interval);
+    }, 18);
+
+    return () => clearInterval(interval);
   }, [score]);
 
-  const radius = (size - 24) / 2;
-  const color = getGaugeColor(score);
-
-  // SVG arc: start from bottom-left, sweep 270deg
+  const radius = (size - 20) / 2;
   const cx = size / 2;
   const cy = size / 2;
-  const startAngle = 135; // degrees
-  const endAngle = 135 + 270; // 405 degrees
+  const startAngle = 135;
+  const endAngle = 405;
+  const token = getGaugeToken(score);
 
   function polarToCartesian(angle: number) {
     const rad = ((angle - 90) * Math.PI) / 180;
@@ -55,67 +81,50 @@ export default function RiskGauge({ score, riskLevel, size = 160 }: RiskGaugePro
     return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y}`;
   }
 
-  const progressEndAngle = startAngle + (animatedScore / 100) * 270;
+  const progressEndAngle = startAngle + (displayScore / 100) * 270;
 
   return (
-    <div className="flex flex-col items-center gap-3 animate-scale-in">
+    <div className="flex flex-col items-center gap-3">
       <div className="relative" style={{ width: size, height: size }}>
-        <svg width={size} height={size} className="transform rotate-0">
-          {/* Outer subtle ring */}
-          <circle
-            cx={cx}
-            cy={cy}
-            r={radius + 6}
-            fill="none"
-            stroke="#E5E0D8"
-            strokeWidth="1"
-            className="opacity-70"
-          />
-
-          {/* Background track */}
+        <svg width={size} height={size} aria-hidden="true">
           <path
             d={describeArc(startAngle, endAngle)}
             fill="none"
-            stroke="#FAF8F5"
-            strokeWidth="7"
+            stroke="var(--line)"
+            strokeWidth="8"
             strokeLinecap="round"
           />
-
-          {/* Progress arc */}
-          {animatedScore > 0 && (
+          {displayScore > 0 && (
             <path
               d={describeArc(startAngle, Math.min(progressEndAngle, endAngle - 0.01))}
               fill="none"
-              stroke={color}
-              strokeWidth="7"
+              stroke={token.stroke}
+              strokeWidth="8"
               strokeLinecap="round"
-              className="transition-all duration-300"
             />
           )}
         </svg>
 
-        {/* Center text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span
-            className="text-4xl font-extrabold tabular-nums leading-none tracking-tight text-[#111827]"
-          >
-            {animatedScore}
+          <span className="font-[family-name:var(--font-mono)] text-4xl font-medium tabular-nums leading-none text-[var(--text)]">
+            {displayScore}
           </span>
-          <span className="text-[10px] font-bold text-black mt-1.5 uppercase tracking-wider">Risk Score</span>
+          <span className="text-xs font-medium text-[var(--text-muted)] mt-1.5">
+            out of 100
+          </span>
         </div>
       </div>
 
-      {/* Risk level label - editorial pill */}
-      <div
-        className="px-3 py-1 rounded-full text-xs font-semibold tracking-wide border transition-all"
+      <span
+        className="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border"
         style={{
-          backgroundColor: score <= 30 ? "#F0FDF4" : score <= 70 ? "#FEF3C7" : "#FEF2F2",
-          color: score <= 30 ? "#166534" : score <= 70 ? "#92400E" : "#991B1B",
-          borderColor: score <= 30 ? "#BBF7D0" : score <= 70 ? "#FDE68A" : "#FECACA",
+          backgroundColor: token.bg,
+          color: token.text,
+          borderColor: token.border,
         }}
       >
         {riskLevel}
-      </div>
+      </span>
     </div>
   );
 }

@@ -5,39 +5,35 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function getRiskColor(riskLevel: string) {
-  switch (riskLevel) {
+export function getRiskColor(level: string) {
+  switch (level) {
     case "Low Risk":
       return {
-        bg: "bg-emerald-50",
-        border: "border-emerald-200",
-        text: "text-emerald-700",
-        badge: "bg-emerald-100 text-emerald-800",
-        gauge: "#16a34a",
+        text: "text-[var(--safe)]",
+        bg: "bg-[var(--safe-surface)]",
+        border: "border-[var(--safe-line)]",
+        token: "var(--safe)",
       };
     case "Medium Risk":
       return {
-        bg: "bg-amber-50",
-        border: "border-amber-200",
-        text: "text-amber-700",
-        badge: "bg-amber-100 text-amber-800",
-        gauge: "#d97706",
+        text: "text-[var(--caution)]",
+        bg: "bg-[var(--caution-surface)]",
+        border: "border-[var(--caution-line)]",
+        token: "var(--caution)",
       };
     case "High Risk":
       return {
-        bg: "bg-red-50",
-        border: "border-red-200",
-        text: "text-red-700",
-        badge: "bg-red-100 text-red-800",
-        gauge: "#dc2626",
+        text: "text-[var(--danger)]",
+        bg: "bg-[var(--danger-surface)]",
+        border: "border-[var(--danger-line)]",
+        token: "var(--danger)",
       };
     default:
       return {
-        bg: "bg-slate-50",
-        border: "border-slate-200",
-        text: "text-slate-700",
-        badge: "bg-slate-100 text-slate-800",
-        gauge: "#64748b",
+        text: "text-[var(--text-muted)]",
+        bg: "bg-[var(--surface)]",
+        border: "border-[var(--line)]",
+        token: "var(--text-muted)",
       };
   }
 }

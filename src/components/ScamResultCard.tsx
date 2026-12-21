@@ -3,92 +3,26 @@
 import { useState } from "react";
 import {
   AlertTriangle,
-  CheckCircle,
+  CheckCircle2,
   Copy,
   ThumbsUp,
   ThumbsDown,
   RotateCcw,
-  Info,
-  Shield,
-  Briefcase,
-  GraduationCap,
-  Building2,
-  Link2Off,
-  DollarSign,
-  Heart,
-  Package,
-  AlertCircle,
-  HelpCircle,
-  Check,
-  FileWarning,
-  Mail,
-  ShieldCheck,
-  Terminal,
-  Globe,
   ExternalLink,
-  Database,
-  Calendar,
-  MapPin,
-  User,
-  Image as ImageIcon,
+  Check,
   ScanText,
-  Zap,
-  Eye,
+  Database,
+  Globe,
 } from "lucide-react";
-import { ScamAnalysis } from "@/types/fraudshield";
+import { ScamAnalysis, ScamReportItem } from "@/types/fraudshield";
 import RiskGauge from "./RiskGauge";
 
 interface ScamResultCardProps {
   result: ScamAnalysis & {
     id: string;
-    matchingReports?: {
-      id: string;
-      reportedMessage: string;
-      category: string | null;
-      country: string | null;
-      userEmail: string | null;
-      createdAt: string;
-    }[];
+    matchingReports?: ScamReportItem[];
   };
   onReset: () => void;
-}
-
-const categoryIconMap: Record<string, React.ComponentType<{ className?: string }>> = {
-  "fake job": Briefcase,
-  "job": Briefcase,
-  "fake scholarship": GraduationCap,
-  "scholarship": GraduationCap,
-  "fake grant": Building2,
-  "grant": Building2,
-  "phishing": Link2Off,
-  "link": Link2Off,
-  "fake investment": DollarSign,
-  "investment": DollarSign,
-  "finance": DollarSign,
-  "romance/social scam": Heart,
-  "romance": Heart,
-  "social scam": Heart,
-  "fake delivery/payment scam": Package,
-  "delivery": Package,
-  "payment": Package,
-  "general suspicious message": AlertCircle,
-  "suspicious sms": FileWarning,
-  "sms": FileWarning,
-  "whatsapp": FileWarning,
-  "email": Mail,
-  "unknown": HelpCircle,
-};
-
-function CategoryIcon({ category, className }: { category: string; className?: string }) {
-  const normalized = category.toLowerCase().trim();
-  let Icon: React.ComponentType<{ className?: string }> = Shield;
-  for (const [key, iconComp] of Object.entries(categoryIconMap)) {
-    if (normalized.includes(key) || key.includes(normalized)) {
-      Icon = iconComp;
-      break;
-    }
-  }
-  return <Icon className={className} />;
 }
 
 function GroundingSourceItem({ text }: { text: string }) {
@@ -99,95 +33,84 @@ function GroundingSourceItem({ text }: { text: string }) {
     const url = match[0];
     const label =
       text.replace(url, "").trim().replace(/^[-:–]\s*/, "").replace(/\s*[-:–]$/, "") ||
-      "Verification Source";
+      url.replace(/^https?:\/\//, "").slice(0, 48);
 
     return (
-      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E5E0D8]">
-        <div className="flex items-center gap-2 min-w-0">
-          <Globe className="h-3.5 w-3.5 text-[#0B6A3B] shrink-0" />
-          <span className="text-xs text-black font-bold truncate">{label}</span>
-        </div>
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs text-[#0B6A3B] font-bold hover:underline shrink-0 flex items-center gap-1"
-        >
-          Source
-          <ExternalLink className="h-3 w-3" />
-        </a>
-      </div>
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center justify-between gap-3 px-4 py-3 min-h-[44px] rounded-[var(--radius-sm)] bg-[var(--surface)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
+      >
+        <span className="text-sm font-medium text-[var(--text)] truncate">{label}</span>
+        <ExternalLink className="h-4 w-4 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+      </a>
     );
   }
 
   return (
-    <div className="flex items-start gap-2 text-xs text-black font-semibold">
-      <Globe className="h-3.5 w-3.5 text-[#0B6A3B] shrink-0 mt-0.5" />
-      <span>{text}</span>
+    <div className="px-4 py-3 rounded-[var(--radius-sm)] bg-[var(--surface)] text-sm text-[var(--text)]">
+      {text}
     </div>
   );
 }
 
-function getConfidenceColor(level: string) {
-  switch (level) {
-    case "High":
-      return "text-[#166534] bg-[#F0FDF4] border-[#BBF7D0]";
-    case "Medium":
-      return "text-[#92400E] bg-[#FEF3C7] border-[#FDE68A]";
-    default:
-      return "text-black bg-[#FAF8F5] border-[#E5E0D8]";
-  }
-}
-
-const redactEmail = (email: string | null) => {
-  if (!email) return "Anonymous Submitter";
-  const parts = email.split("@");
-  if (parts.length !== 2) return "Redacted Operator";
-  const [username, domain] = parts;
-  if (username.length <= 2) {
-    return `${username}***@${domain}`;
-  }
-  return `${username.slice(0, 2)}***@${domain}`;
-};
-
 export default function ScamResultCard({ result, onReset }: ScamResultCardProps) {
   const [copied, setCopied] = useState(false);
-  const [feedbackSent, setFeedbackSent] = useState(false);
+  const [feedbackSent, setFeedbackSent] = useState<0 | 1 | null>(null);
   const [feedbackLoading, setFeedbackLoading] = useState(false);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
 
   const isHighRisk = result.risk_level === "High Risk";
   const isMediumRisk = result.risk_level === "Medium Risk";
 
-  const statusColor = isHighRisk
-    ? "bg-[#FEF2F2] border-[#FCA5A5] text-[#991B1B]"
+  const statusStyle = isHighRisk
+    ? {
+        bg: "var(--danger-surface)",
+        border: "var(--danger-line)",
+        text: "var(--danger)",
+      }
     : isMediumRisk
-      ? "bg-[#FEF3C7] border-[#FDE68A] text-[#92400E]"
-      : "bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]";
+      ? {
+          bg: "var(--caution-surface)",
+          border: "var(--caution-line)",
+          text: "var(--caution)",
+        }
+      : {
+          bg: "var(--safe-surface)",
+          border: "var(--safe-line)",
+          text: "var(--safe)",
+        };
 
   const handleCopy = async () => {
-    const report = `
-FraudShield Security Report
-======================================
-Report ID: ${result.id}
-Risk Score: ${result.risk_score}/100
-Risk Level: ${result.risk_level}
-Category: ${result.scam_category}
-Confidence: ${result.confidence_level}
-Decisiveness: ${result.decisiveness_factor || "Verified"}
-
-Summary:
-${result.summary}
-
-${result.extracted_text ? `Recognized Image Text (OCR):\n${result.extracted_text}\n\n` : ""}${result.visual_indicators && result.visual_indicators.length > 0 ? `Visual Threat Indicators:\n${result.visual_indicators.map((v) => `• ${v}`).join("\n")}\n\n` : ""}Warning Signs:
-${result.warning_signs.map((w) => `• ${w}`).join("\n")}
-
-Recommendations:
-${result.recommended_actions.map((a) => `- ${a}`).join("\n")}
-
-Disclaimer:
-${result.disclaimer}
-Generated by FraudShield
-    `.trim();
+    const report = [
+      "FraudShield Verification Report",
+      `Report ID: #fs-${result.id.slice(0, 8)}`,
+      `Risk Score: ${result.risk_score}/100 (${result.risk_level})`,
+      `Category: ${result.scam_category}`,
+      `Confidence: ${result.confidence_level}`,
+      "",
+      `Summary: ${result.summary}`,
+      result.domain_checks && result.domain_checks.length
+        ? `\nWebsite & domain age:\n${result.domain_checks
+            .map(
+              (d) =>
+                `- ${d.domain}: ${d.ageText} (created ${d.createdAt ? d.createdAt.slice(0, 10) : "unknown"}, expires ${d.expiresAt ? d.expiresAt.slice(0, 10) : "unknown"})`
+            )
+            .join("\n")}`
+        : "",
+      result.extracted_text ? `\nExtracted screenshot text:\n${result.extracted_text}` : "",
+      result.warning_signs.length
+        ? `\nWarning signs:\n${result.warning_signs.map((w) => `- ${w}`).join("\n")}`
+        : "",
+      result.recommended_actions.length
+        ? `\nRecommended steps:\n${result.recommended_actions.map((a) => `- ${a}`).join("\n")}`
+        : "",
+      "",
+      result.disclaimer,
+    ]
+      .filter(Boolean)
+      .join("\n");
 
     await navigator.clipboard.writeText(report);
     setCopied(true);
@@ -195,298 +118,323 @@ Generated by FraudShield
   };
 
   const handleFeedback = async (rating: 0 | 1) => {
-    if (feedbackSent || feedbackLoading) return;
+    if (feedbackSent !== null || feedbackLoading) return;
     setFeedbackLoading(true);
+    setFeedbackError(null);
     try {
-      await fetch("/api/fraudshield/feedback", {
+      const res = await fetch("/api/fraudshield/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ scamCheckId: result.id, userRating: rating }),
       });
-      setFeedbackSent(true);
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setFeedbackError(data.error || "Could not record feedback.");
+        return;
+      }
+      setFeedbackSent(rating);
     } catch {
-      // Silent fail
+      setFeedbackError("Network error while saving feedback.");
     } finally {
       setFeedbackLoading(false);
     }
   };
 
   return (
-    <div
-      className="card-editorial rounded-2xl border border-[#E5E0D8] bg-white shadow-xs overflow-hidden animate-scale-in"
+    <section
+      aria-label="Scan verification result"
+      className="rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--bg)] overflow-hidden animate-reveal"
     >
-      {/* Editorial Top Header Panel */}
-      <div className="border-b border-[#E5E0D8] bg-[#FAF8F5] px-5 py-3.5 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <Terminal className="h-4 w-4 text-[#0B6A3B]" />
-          <span className="text-xs font-bold text-black">
-            Report <code className="text-black ml-1 font-mono font-bold">#fs-{result.id.slice(0, 6)}</code>
+      <div className="px-5 sm:px-8 py-4 bg-[var(--surface)] border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 text-sm">
+          <span className="font-[family-name:var(--font-mono)] font-medium text-[var(--text)]">
+            #fs-{result.id.slice(0, 8)}
+          </span>
+          <span className="text-[var(--text-muted)]">
+            {result.has_image ? "Screenshot + text check" : "Message check"}
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          {result.has_image && (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FAF8F5] border border-[#E5E0D8] text-[#0B6A3B] flex items-center gap-1">
-              <ImageIcon className="h-3 w-3" />
-              Image Analyzed
-            </span>
-          )}
-          <div className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${statusColor}`}>
-            {result.risk_level}
-          </div>
-        </div>
+
+        <span
+          className="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border"
+          style={{
+            backgroundColor: statusStyle.bg,
+            borderColor: statusStyle.border,
+            color: statusStyle.text,
+          }}
+        >
+          {result.risk_level}
+        </span>
       </div>
 
-      <div className="p-5 sm:p-7 space-y-6">
-        {/* 2-Column Dashboard Split */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Metrics Column */}
-          <div className="lg:col-span-5 flex flex-col items-center p-5 bg-[#FAF8F5] rounded-xl border border-[#E5E0D8]">
-            <RiskGauge score={result.risk_score} riskLevel={result.risk_level} size={140} />
-
-            {/* Info Table */}
-            <div className="w-full mt-4 border-t border-[#E5E0D8] pt-3 space-y-2.5 text-xs">
-              <div className="flex items-center justify-between pb-2.5 border-b border-[#E5E0D8]">
-                <span className="font-bold text-black">Category</span>
-                <div className="flex items-center gap-1.5 font-bold text-black">
-                  <div className="p-1 rounded bg-white border border-[#E5E0D8] text-[#0B6A3B] shrink-0">
-                    <CategoryIcon category={result.scam_category} className="h-3.5 w-3.5" />
-                  </div>
-                  <span>{result.scam_category}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-black">Confidence</span>
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border ${getConfidenceColor(result.confidence_level)}`}>
-                  <Info className="h-3 w-3" />
-                  {result.confidence_level}
-                </span>
-              </div>
-            </div>
+      <div className="p-5 sm:p-8 space-y-8">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+          <div className="md:col-span-4 flex flex-col items-center p-6 rounded-[var(--radius-md)] bg-[var(--surface)]">
+            <RiskGauge score={result.risk_score} riskLevel={result.risk_level} />
           </div>
 
-          {/* Right Summary Column */}
-          <div className="lg:col-span-7 space-y-3 h-full flex flex-col justify-center">
-            <div className="flex items-center gap-1.5 text-black">
-              <ShieldCheck className="h-4 w-4 text-[#0B6A3B]" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-black">Summary</h3>
-            </div>
-            <p className="text-black text-xs sm:text-sm leading-relaxed font-medium">
+          <div className="md:col-span-8 space-y-4">
+            <h2 className="text-2xl font-bold tracking-tight text-[var(--text)]">
+              {result.scam_category}
+            </h2>
+            <p className="text-base text-[var(--text)] leading-relaxed max-w-[60ch]">
               {result.summary}
             </p>
-            <div className="text-xs font-bold text-black border-t border-[#E5E0D8] pt-2.5 leading-normal flex items-start gap-1.5">
-              <Info className="h-3.5 w-3.5 text-black shrink-0 mt-0.5" />
-              Verified against active scam signatures and public databases.
-            </div>
+
+            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-2 text-sm">
+              <div>
+                <dt className="text-[var(--text-muted)]">Confidence</dt>
+                <dd className="font-semibold text-[var(--text)] mt-0.5">
+                  {result.confidence_level}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[var(--text-muted)]">Indexed memory</dt>
+                <dd className="font-semibold text-[var(--text)] tabular-nums mt-0.5">
+                  {result.learned_patterns_count ?? 0} prior cases
+                </dd>
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <dt className="text-[var(--text-muted)]">Assessment note</dt>
+                <dd className="font-medium text-[var(--text)] mt-0.5">
+                  {result.decisiveness_factor || "Checked against threat memory"}
+                </dd>
+              </div>
+            </dl>
           </div>
         </div>
 
-        {/* Adaptive Threat Learning & Decisiveness Banner */}
-        <div className="p-4 rounded-xl border border-[#0B6A3B]/30 bg-[#0B6A3B]/5 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <Zap className="h-4 w-4 text-[#0B6A3B]" />
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0B6A3B]">
-                Adaptive Threat Intelligence
-              </h4>
-            </div>
-            {result.learned_patterns_count !== undefined && (
-              <span className="text-[11px] font-bold text-black bg-white px-2 py-0.5 rounded-md border border-[#E5E0D8]">
-                {result.learned_patterns_count} Cases In Network Memory
-              </span>
-            )}
-          </div>
-
-          <div className="text-xs text-black font-semibold flex items-center gap-1.5">
-            <span>Decisiveness:</span>
-            <span className="text-[#0B6A3B] font-bold">
-              {result.decisiveness_factor || "Grounded by verified network precedent"}
-            </span>
-          </div>
-
-          {result.matched_learned_patterns && result.matched_learned_patterns.length > 0 && (
-            <div className="pt-2 border-t border-[#0B6A3B]/20">
-              <span className="text-[11px] font-bold text-black uppercase tracking-wide block mb-1">
-                Matched Training Signatures:
-              </span>
-              <ul className="space-y-1">
-                {result.matched_learned_patterns.map((pat, idx) => (
-                  <li key={idx} className="text-xs text-black font-medium flex items-start gap-1.5">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#0B6A3B] mt-1.5 shrink-0" />
-                    <span>{pat}</span>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="p-5 rounded-[var(--radius-md)] bg-[var(--danger-surface)] space-y-3">
+            <h3 className="text-base font-semibold text-[var(--danger)] flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Warning signs found
+            </h3>
+            {result.warning_signs.length > 0 ? (
+              <ul className="space-y-2.5 text-[0.9375rem] text-[var(--text)]">
+                {result.warning_signs.map((sign, i) => (
+                  <li key={i} className="leading-relaxed">
+                    {sign}
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
+            ) : (
+              <p className="text-[0.9375rem] text-[var(--text-muted)]">
+                No major warning signs detected.
+              </p>
+            )}
+          </div>
 
-          <div className="text-[11px] text-black font-medium opacity-80 pt-1">
-            This scan has been indexed to train future analyses and increase decisiveness across the FraudShield network.
+          <div className="p-5 rounded-[var(--radius-md)] bg-[var(--safe-surface)] space-y-3">
+            <h3 className="text-base font-semibold text-[var(--safe)] flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              What to do next
+            </h3>
+            {result.recommended_actions.length > 0 ? (
+              <ul className="space-y-2.5 text-[0.9375rem] text-[var(--text)]">
+                {result.recommended_actions.map((action, i) => (
+                  <li key={i} className="leading-relaxed">
+                    {action}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[0.9375rem] text-[var(--text-muted)]">
+                No protective action required.
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Multimodal Image Intelligence & OCR (Visible when image scanned or OCR text extracted) */}
-        {(result.has_image || result.extracted_text) && (
-          <div className="p-4 rounded-xl border border-[#E5E0D8] bg-[#FAF8F5] space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <ScanText className="h-4 w-4 text-[#0B6A3B]" />
-                <h4 className="text-xs font-bold uppercase tracking-wider text-black">
-                  Recognized Image Content (OCR)
-                </h4>
-              </div>
-              <span className="text-[11px] font-bold text-black bg-white px-2 py-0.5 rounded-md border border-[#E5E0D8] flex items-center gap-1">
-                <Eye className="h-3 w-3 text-[#0B6A3B]" />
-                Vision Processed
+        {result.domain_checks && result.domain_checks.length > 0 && (
+          <div className="p-5 sm:p-6 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-[var(--text)] flex items-center gap-2">
+                <Globe className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                Website &amp; domain age verification
+              </h3>
+              <span className="text-xs font-mono text-[var(--text-muted)]">
+                Live RDAP registry check
               </span>
             </div>
 
-            {/* Image Preview thumbnail if available */}
-            {result.image_preview && (
-              <div className="max-w-xs overflow-hidden rounded-xl border border-[#E5E0D8] bg-white p-1">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={result.image_preview}
-                  alt="Scanned screenshot preview"
-                  className="w-full h-auto max-h-48 object-cover rounded-lg"
-                />
-              </div>
-            )}
+            <div className="overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--bg)]">
+              <table className="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--line)] bg-[var(--surface)] text-xs font-semibold text-[var(--text-muted)]">
+                    <th className="px-4 py-2.5">Domain</th>
+                    <th className="px-4 py-2.5">Created on</th>
+                    <th className="px-4 py-2.5">Age</th>
+                    <th className="px-4 py-2.5">Updated on</th>
+                    <th className="px-4 py-2.5">Expires on</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {result.domain_checks.map((d) => {
+                    const badgeStyle =
+                      d.riskSignal === "very_new" || d.riskSignal === "unregistered"
+                        ? {
+                            bg: "var(--danger-surface)",
+                            border: "var(--danger-line)",
+                            text: "var(--danger)",
+                            label: d.riskSignal === "unregistered" ? "Unregistered" : "Newly registered",
+                          }
+                        : d.riskSignal === "young"
+                          ? {
+                              bg: "var(--caution-surface)",
+                              border: "var(--caution-line)",
+                              text: "var(--caution)",
+                              label: "Under 1 year",
+                            }
+                          : d.riskSignal === "established"
+                            ? {
+                                bg: "var(--safe-surface)",
+                                border: "var(--safe-line)",
+                                text: "var(--safe)",
+                                label: "Established",
+                              }
+                            : {
+                                bg: "var(--surface)",
+                                border: "var(--line)",
+                                text: "var(--text-muted)",
+                                label: "Unverified",
+                              };
 
-            {/* Extracted OCR text */}
-            {result.extracted_text && (
-              <div className="bg-white p-3 rounded-xl border border-[#E5E0D8] max-h-48 overflow-y-auto font-mono text-xs text-black whitespace-pre-wrap leading-relaxed">
-                {result.extracted_text}
-              </div>
-            )}
+                    return (
+                      <tr key={d.domain} className="align-top">
+                        <td className="px-4 py-3 font-mono text-xs sm:text-sm font-semibold text-[var(--text)]">
+                          <div>{d.domain}</div>
+                          {d.registrar && (
+                            <div className="font-sans text-[11px] font-normal text-[var(--text-muted)] mt-0.5">
+                              {d.registrar}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-xs sm:text-sm text-[var(--text)] whitespace-nowrap">
+                          {d.createdAt ? d.createdAt.slice(0, 10) : "—"}
+                        </td>
+                        <td className="px-4 py-3 text-xs sm:text-sm">
+                          <div className="font-semibold text-[var(--text)] whitespace-nowrap">
+                            {d.ageText}
+                          </div>
+                          <span
+                            className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+                            style={{
+                              backgroundColor: badgeStyle.bg,
+                              borderColor: badgeStyle.border,
+                              color: badgeStyle.text,
+                            }}
+                          >
+                            {badgeStyle.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-xs sm:text-sm text-[var(--text-muted)] whitespace-nowrap">
+                          {d.updatedAt ? d.updatedAt.slice(0, 10) : "—"}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-xs sm:text-sm text-[var(--text-muted)] whitespace-nowrap">
+                          {d.expiresAt ? d.expiresAt.slice(0, 10) : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
-            {/* Visual Indicators detected */}
-            {result.visual_indicators && result.visual_indicators.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                <span className="text-[11px] font-bold text-black uppercase tracking-wide block">
-                  Detected Visual Threat Indicators:
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {result.visual_indicators.map((ind, i) => (
-                    <span
-                      key={i}
-                      className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white border border-[#E5E0D8] text-black"
-                    >
-                      {ind}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+            <ul className="space-y-1 text-xs sm:text-sm text-[var(--text-muted)]">
+              {result.domain_checks.map((d) => (
+                <li key={`sum-${d.domain}`}>{d.summary}</li>
+              ))}
+            </ul>
           </div>
         )}
 
-        {/* Detailed Findings Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 border-t border-[#E5E0D8]">
-          {/* Warning Signs */}
-          <div className="p-4 rounded-xl border border-[#FDE68A] bg-[#FEF3C7]/25 space-y-2.5">
-            <h3 className="text-xs font-bold text-[#92400E] uppercase tracking-wide flex items-center gap-1.5">
-              <AlertTriangle className="h-3.5 w-3.5 text-[#D97706]" />
-              Warning Signs
-            </h3>
-            {result.warning_signs.length > 0 ? (
-              <ul className="space-y-2">
-                {result.warning_signs.map((sign, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#D97706] mt-1.5 shrink-0" />
-                    <span className="text-xs text-black font-semibold leading-relaxed">{sign}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="text-xs text-black font-medium">No warning signs detected.</div>
-            )}
-          </div>
-
-          {/* Recommended Actions */}
-          <div className="p-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4]/50 space-y-2.5">
-            <h3 className="text-xs font-bold text-[#166534] uppercase tracking-wide flex items-center gap-1.5">
-              <CheckCircle className="h-3.5 w-3.5 text-[#166534]" />
-              Recommended Steps
-            </h3>
-            {result.recommended_actions.length > 0 ? (
-              <ul className="space-y-2">
-                {result.recommended_actions.map((action, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <Check className="h-3.5 w-3.5 text-[#166534] mt-0.5 shrink-0" />
-                    <span className="text-xs text-black font-bold leading-relaxed">{action}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="text-xs text-black font-medium">No actions required.</div>
-            )}
-          </div>
-        </div>
-
-        {/* Community Threat Database Matches */}
-        {result.matchingReports && result.matchingReports.length > 0 && (
-          <div className="p-4 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2]/30 space-y-3 pt-3 border-t">
-            <div className="flex items-center gap-1.5">
-              <Database className="h-4 w-4 text-[#DC2626]" />
-              <h3 className="text-xs font-bold text-[#991B1B] uppercase tracking-wide">
-                Community Reports ({result.matchingReports.length})
+        {(result.has_image || result.extracted_text) && (
+          <div className="p-5 sm:p-6 rounded-[var(--radius-md)] bg-[var(--surface)] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-[var(--text)] flex items-center gap-2">
+                <ScanText className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+                What we read from your screenshot
               </h3>
-            </div>
-            <p className="text-black text-xs font-medium leading-normal">
-              Similar message or text reported by other users:
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {result.matchingReports.map((report) => (
-                <div
-                  key={report.id}
-                  className="p-3 rounded-xl border border-[#E5E0D8] bg-white space-y-2 text-xs"
+              {result.image_url && (
+                <a
+                  href={result.image_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-2 border-b border-[#E5E0D8] pb-1.5">
-                    <span className="px-2 py-0.5 rounded-full bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] font-bold text-[11px]">
-                      {report.category || "Scam Report"}
+                  Saved in Google Drive
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-start">
+              {result.image_preview && (
+                <div className="sm:col-span-4 rounded-[var(--radius-sm)] overflow-hidden border border-[var(--line)] bg-[var(--bg)]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={result.image_preview}
+                    alt="Scanned screenshot"
+                    width={400}
+                    height={300}
+                    className="w-full h-auto max-h-52 object-cover"
+                  />
+                </div>
+              )}
+
+              <div className={result.image_preview ? "sm:col-span-8 space-y-3" : "sm:col-span-12 space-y-3"}>
+                {result.extracted_text && (
+                  <pre className="p-4 rounded-[var(--radius-sm)] bg-[var(--bg)] border border-[var(--line)] font-[family-name:var(--font-mono)] text-xs sm:text-sm text-[var(--text)] whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto">
+                    {result.extracted_text}
+                  </pre>
+                )}
+
+                {result.visual_indicators && result.visual_indicators.length > 0 && (
+                  <ul className="space-y-1.5 text-sm text-[var(--text)]">
+                    {result.visual_indicators.map((ind, i) => (
+                      <li key={i}>{ind}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {result.matchingReports && result.matchingReports.length > 0 && (
+          <div className="space-y-3">
+            <h3 className="text-base font-semibold text-[var(--text)] flex items-center gap-2">
+              <Database className="h-4 w-4 text-[var(--danger)]" aria-hidden="true" />
+              Similar reports from the community ({result.matchingReports.length})
+            </h3>
+            <div className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+              {result.matchingReports.map((report) => (
+                <div key={report.id} className="py-3.5 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="font-semibold text-[var(--danger)]">
+                      {report.category || "Scam report"}
                     </span>
-                    <span className="text-black flex items-center gap-1 font-bold text-[11px]">
-                      <Calendar className="h-3 w-3" />
+                    <span className="text-[var(--text-muted)] tabular-nums">
+                      {report.country ? `${report.country}, ` : ""}
                       {new Date(report.createdAt).toLocaleDateString()}
                     </span>
                   </div>
-
-                  <p className="text-black leading-relaxed line-clamp-3 font-medium">
-                    &ldquo;{report.reportedMessage}&rdquo;
+                  <p className="text-sm text-[var(--text)] line-clamp-2">
+                    “{report.reportedMessage}”
                   </p>
-
-                  <div className="flex items-center justify-between gap-2 text-black border-t border-[#E5E0D8] pt-1.5 text-[11px] font-bold">
-                    <span className="flex items-center gap-1">
-                      <User className="h-3 w-3 text-black" />
-                      {redactEmail(report.userEmail)}
-                    </span>
-                    {report.country && (
-                      <span className="flex items-center gap-1">
-                        <MapPin className="h-3 w-3 text-black" />
-                        {report.country}
-                      </span>
-                    )}
-                  </div>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* Web Grounding Sources */}
         {result.sources && result.sources.length > 0 && (
-          <div className="p-4 rounded-xl border border-[#E5E0D8] bg-white space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold text-[#0B6A3B] uppercase tracking-wide flex items-center gap-1.5">
-                <Globe className="h-3.5 w-3.5 text-[#0B6A3B]" />
-                Verified Sources
-              </h3>
-              <span className="text-[11px] font-bold text-black bg-[#FAF8F5] px-2 py-0.5 rounded-md border border-[#E5E0D8]">
-                {result.sources.length} Verified
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="space-y-3">
+            <h3 className="text-base font-semibold text-[var(--text)]">
+              Verification references
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {result.sources.slice(0, 4).map((source, i) => (
                 <GroundingSourceItem key={i} text={source} />
               ))}
@@ -494,75 +442,70 @@ Generated by FraudShield
           </div>
         )}
 
-        {/* Footer Actions */}
-        <div className="pt-4 border-t border-[#E5E0D8] flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <button
-              onClick={handleCopy}
-              className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl btn-pine text-xs font-bold shadow-xs cursor-pointer"
-            >
-              <SaasCopyIcon copied={copied} />
+        <div className="pt-4 border-t border-[var(--line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={handleCopy} className="btn-primary text-sm">
+              {copied ? (
+                <>
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  Copied report
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                  Copy report
+                </>
+              )}
             </button>
-            <button
-              onClick={onReset}
-              className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white text-black border-1.5 border-[#E5E0D8] hover:border-black hover:bg-[#FAF8F5] text-xs font-bold shadow-xs cursor-pointer transition-all"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-black" />
-              New Scan
+            <button type="button" onClick={onReset} className="btn-secondary text-sm">
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Check another
             </button>
           </div>
 
-          <div className="flex items-center gap-2.5 self-end sm:self-auto text-xs text-black">
-            <span className="font-bold">Helpful?</span>
-            {feedbackSent ? (
-              <span className="text-xs font-bold text-[#166534] flex items-center gap-1">
-                <CheckCircle className="h-3.5 w-3.5" />
-                Thanks!
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-medium text-[var(--text-muted)]">
+              Was this result helpful?
+            </span>
+            {feedbackSent !== null ? (
+              <span className="text-sm font-semibold text-[var(--safe)]">
+                Thanks for your feedback.
               </span>
             ) : (
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => handleFeedback(1)}
                   disabled={feedbackLoading}
-                  className="p-1.5 rounded-lg border border-[#E5E0D8] bg-white hover:bg-[#FAF8F5] text-black transition-all cursor-pointer"
-                  aria-label="Thumbs Up"
+                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--line-strong)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer disabled:opacity-50"
+                  aria-label="Mark result as helpful"
                 >
-                  <ThumbsUp className="h-3.5 w-3.5 text-black" />
+                  <ThumbsUp className="h-4 w-4" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleFeedback(0)}
                   disabled={feedbackLoading}
-                  className="p-1.5 rounded-lg border border-[#E5E0D8] bg-white hover:bg-[#FAF8F5] text-black transition-all cursor-pointer"
-                  aria-label="Thumbs Down"
+                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--line-strong)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer disabled:opacity-50"
+                  aria-label="Mark result as not helpful"
                 >
-                  <ThumbsDown className="h-3.5 w-3.5 text-black" />
+                  <ThumbsDown className="h-4 w-4" />
                 </button>
               </div>
             )}
           </div>
         </div>
 
-        <div className="mt-2 text-xs text-black font-medium bg-[#FAF8F5] p-3 rounded-xl border border-[#E5E0D8] leading-relaxed">
-          {result.disclaimer}
-        </div>
-      </div>
-    </div>
-  );
-}
+        {feedbackError && (
+          <p role="alert" className="text-sm font-medium text-[var(--danger)]">
+            {feedbackError}
+          </p>
+        )}
 
-function SaasCopyIcon({ copied }: { copied: boolean }) {
-  if (copied) {
-    return (
-      <>
-        <Check className="h-3.5 w-3.5 text-white animate-scale-in" />
-        Copied
-      </>
-    );
-  }
-  return (
-    <>
-      <Copy className="h-3.5 w-3.5" />
-      Copy Report
-    </>
+        <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+          {result.disclaimer}
+        </p>
+      </div>
+    </section>
   );
 }

@@ -1,3 +1,15 @@
+export interface DomainAgeInfo {
+  domain: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+  expiresAt: string | null;
+  ageText: string;
+  ageDays: number | null;
+  registrar: string | null;
+  riskSignal: "very_new" | "young" | "established" | "unregistered" | "unknown";
+  summary: string;
+}
+
 export interface ScamAnalysis {
   risk_score: number;
   risk_level: "Low Risk" | "Medium Risk" | "High Risk";
@@ -17,12 +29,13 @@ export interface ScamAnalysis {
   recommended_actions: string[];
   sources: string[];
   disclaimer: string;
-  // Multimodal image recognition & OCR fields
   extracted_text?: string;
   visual_indicators?: string[];
   has_image?: boolean;
   image_preview?: string;
-  // Adaptive threat memory & training telemetry
+  image_url?: string | null;
+  drive_file_id?: string | null;
+  domain_checks?: DomainAgeInfo[];
   learned_patterns_count?: number;
   decisiveness_factor?: string;
   matched_learned_patterns?: string[];
@@ -37,24 +50,17 @@ export type MessageType =
   | "investment"
   | "unknown";
 
-export interface ScamCheckRecord {
+export interface ScamReportItem {
   id: string;
-  inputText: string;
-  selectedType: string | null;
-  riskScore: number;
-  riskLevel: string;
-  scamCategory: string;
-  summary: string;
-  warningSigns: string;
-  recommendedActions: string;
-  confidenceLevel: string;
-  sources: string | null;
-  disclaimer: string;
-  hasImage?: boolean;
-  extractedText?: string | null;
-  visualIndicators?: string | null;
-  decisivenessFactor?: string | null;
-  createdAt: Date;
+  reportedMessage: string;
+  category: string | null;
+  country: string | null;
+  userEmail: string | null;
+  imageUrl?: string | null;
+  driveFileId?: string | null;
+  upvotes: number;
+  status?: string;
+  createdAt: string;
 }
 
 export interface AnalyzeRequest {
@@ -68,14 +74,7 @@ export interface AnalyzeResponse {
   success: boolean;
   data?: ScamAnalysis & {
     id: string;
-    matchingReports?: Array<{
-      id: string;
-      reportedMessage: string;
-      category: string | null;
-      country: string | null;
-      userEmail: string | null;
-      createdAt: string;
-    }>;
+    matchingReports?: ScamReportItem[];
   };
   error?: string;
 }
@@ -85,10 +84,22 @@ export interface ReportRequest {
   category?: string;
   country?: string;
   userEmail?: string;
+  imageBase64?: string;
+  imageMimeType?: string;
 }
 
 export interface FeedbackRequest {
   scamCheckId: string;
   userRating: 0 | 1;
   userComment?: string;
+}
+
+export interface ContactMessageItem {
+  id: string;
+  name: string;
+  email: string;
+  topic: string;
+  message: string;
+  status: string;
+  createdAt: string;
 }

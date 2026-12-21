@@ -1,19 +1,75 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import type { Metadata, Viewport } from "next";
+import { Radio_Canada_Big, IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
-import FraudShieldNav from "@/components/FraudShieldNav";
-import BrainChargerLogo from "@/components/BrainChargerLogo";
-import { ArrowRight } from "lucide-react";
+import AppChrome from "@/components/AppChrome";
+
+const radioCanadaBig = Radio_Canada_Big({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  display: "swap",
+  variable: "--font-radio-canada-big",
+  preload: true,
+});
+
+const ibmPlexSans = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  variable: "--font-ibm-plex-sans",
+  preload: true,
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
+  variable: "--font-ibm-plex-mono",
+  preload: false,
+});
+
+export const viewport: Viewport = {
+  themeColor: "#1d3c7a",
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
-  title: "FraudShield — Scam Detection & Security Verification",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL || "https://fraudshield.domarilabs.tech"
+  ),
+  title: {
+    default: "FraudShield — Scam Detection & Verification",
+    template: "%s — FraudShield",
+  },
   description:
-    "Verify suspicious messages, offers, and links. Detect fraud instantly.",
+    "Check suspicious messages, links, and screenshots before you reply or pay.",
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
       { url: "/icon.png", type: "image/png" },
     ],
+  },
+  openGraph: {
+    title: "FraudShield — Scam Detection & Verification",
+    description:
+      "Check suspicious messages, links, and screenshots before you reply or pay.",
+    type: "website",
+    siteName: "FraudShield",
+    images: [
+      {
+        url: "/images/hero-shield.jpg",
+        width: 1200,
+        height: 900,
+        alt: "FraudShield geometric navy shield deflecting a phishing hook",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "FraudShield — Scam Detection & Verification",
+    description:
+      "Check suspicious messages, links, and screenshots before you reply or pay.",
+    images: ["/images/hero-shield.jpg"],
   },
 };
 
@@ -23,82 +79,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="antialiased bg-[#F8F6F0] text-black min-h-screen flex flex-col font-sans selection:bg-[#0B6A3B] selection:text-white">
-        <FraudShieldNav />
-        <main className="flex-1">{children}</main>
-
-        {/* Footer in button color: Pine Green #0B6A3B */}
-        <footer className="border-t border-[#084E2A] bg-[#0B6A3B] text-white mt-16">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mb-8 items-start">
-
-              {/* Brand Column */}
-              <div className="md:col-span-5 space-y-3">
-                <Link href="/" className="flex items-center gap-2.5 group">
-                  <BrainChargerLogo className="h-7 w-7 text-white shrink-0" />
-                  <span className="text-lg font-extrabold tracking-tight text-white">
-                    FraudShield
-                  </span>
-                </Link>
-                <p className="text-xs text-white/90 leading-relaxed max-w-sm font-medium">
-                  Real-time scam verification and threat detection.
-                </p>
-              </div>
-
-              {/* Navigation Links Column */}
-              <div className="md:col-span-3 space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-white">Navigation</div>
-                <ul className="space-y-1.5 text-xs font-medium">
-                  <li>
-                    <Link href="/" className="text-white/85 hover:text-white transition-colors">Home</Link>
-                  </li>
-                  <li>
-                    <Link href="/check" className="text-white/85 hover:text-white transition-colors">Scanner</Link>
-                  </li>
-                  <li>
-                    <Link href="/threats" className="text-white/85 hover:text-white transition-colors">Threats</Link>
-                  </li>
-                  <li>
-                    <Link href="/about" className="text-white/85 hover:text-white transition-colors">About</Link>
-                  </li>
-                  <li>
-                    <Link href="/report" className="text-white/85 hover:text-white transition-colors">Report</Link>
-                  </li>
-                  <li>
-                    <Link href="/contact" className="text-white/85 hover:text-white transition-colors">Contact</Link>
-                  </li>
-                </ul>
-              </div>
-
-              {/* Advisory Card Column */}
-              <div className="md:col-span-4">
-                <div className="rounded-xl border border-[#166534] bg-[#084E2A]/80 p-4 space-y-2">
-                  <div className="text-[#FDE68A] text-xs font-bold uppercase tracking-wider">
-                    Safety Tip
-                  </div>
-                  <p className="text-xs text-white/90 leading-relaxed font-medium">
-                    Legitimate employers, grants, and schools never ask for advance fees or credentials via SMS or WhatsApp.
-                  </p>
-                  <div className="pt-0.5">
-                    <Link
-                      href="/check"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#A7F3D0] hover:text-white transition-colors"
-                    >
-                      Verify offer <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-
-            {/* Bottom Row */}
-            <div className="border-t border-[#084E2A] pt-6 flex items-center justify-between text-xs text-white/80">
-              <p>© 2026 FraudShield</p>
-            </div>
-          </div>
-        </footer>
+    <html
+      lang="en"
+      className={`${radioCanadaBig.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
+    >
+      <body className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
+        <AppChrome>{children}</AppChrome>
       </body>
     </html>
   );

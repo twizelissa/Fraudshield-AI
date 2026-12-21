@@ -107,5 +107,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(8086, "127.0.0.1", () => {
   console.log("Open this URL to authorize FraudShield to upload into your 5 TB Drive:");
   console.log(authUrl.toString());
-  exec(`xdg-open "${authUrl.toString()}"`, () => {});
+  exec(`if command -v brave >/dev/null 2>&1; then brave "${authUrl.toString()}"; elif command -v brave-browser >/dev/null 2>&1; then brave-browser "${authUrl.toString()}"; else xdg-open "${authUrl.toString()}"; fi`, () => {});
 });

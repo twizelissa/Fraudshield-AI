@@ -16,6 +16,7 @@ import {
   ExternalLink,
   ArrowRight,
   Flag,
+  MapPin,
 } from "lucide-react";
 import { DomainAgeInfo } from "@/types/fraudshield";
 
@@ -34,6 +35,20 @@ interface WebsiteCheckResult {
     ipAddresses: string[];
     mxRecords: string[];
     nameservers: string[];
+  };
+  locationInfo?: {
+    serverIp: string | null;
+    serverCountry: string | null;
+    serverCountryCode: string | null;
+    serverCity: string | null;
+    serverRegion: string | null;
+    hostingOrg: string | null;
+    isp: string | null;
+    asn: number | null;
+    isCdnProxy: boolean;
+    likelyCountry: string | null;
+    likelyCountrySource: string | null;
+    note: string;
   };
   riskScore: number;
   riskLevel: "Low Risk" | "Medium Risk" | "High Risk";
@@ -304,6 +319,67 @@ function WebsiteCheckInner() {
               </table>
             </div>
           </div>
+
+          {/* Live Country, HTTPS & DNS Cards */}
+          {result.locationInfo && (
+            <div className="p-5 sm:p-6 rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--bg)] space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-bold text-[var(--text)] flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                  Country &amp; hosting location
+                </h3>
+                {result.locationInfo.isCdnProxy && (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--line)]">
+                    CDN / Cloud Proxy Active
+                  </span>
+                )}
+              </div>
+
+              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+                <div className="p-3.5 rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--line)]">
+                  <dt className="text-xs text-[var(--text-muted)]">Likely operating country</dt>
+                  <dd className="text-base font-bold text-[var(--text)] mt-1">
+                    {result.locationInfo.likelyCountry || "Hidden behind CDN"}
+                  </dd>
+                  {result.locationInfo.likelyCountrySource && (
+                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                      {result.locationInfo.likelyCountrySource}
+                    </p>
+                  )}
+                </div>
+
+                <div className="p-3.5 rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--line)]">
+                  <dt className="text-xs text-[var(--text-muted)]">Server IP location</dt>
+                  <dd className="text-base font-bold text-[var(--text)] mt-1">
+                    {result.locationInfo.serverCountry
+                      ? `${result.locationInfo.serverCity ? `${result.locationInfo.serverCity}, ` : ""}${result.locationInfo.serverCountry}`
+                      : "Unavailable"}
+                  </dd>
+                  {result.locationInfo.serverIp && (
+                    <p className="text-[11px] font-mono text-[var(--text-muted)] mt-0.5">
+                      IP {result.locationInfo.serverIp}
+                    </p>
+                  )}
+                </div>
+
+                <div className="p-3.5 rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--line)]">
+                  <dt className="text-xs text-[var(--text-muted)]">Hosting network</dt>
+                  <dd className="text-base font-bold text-[var(--text)] mt-1 truncate">
+                    {result.locationInfo.hostingOrg || result.locationInfo.isp || "Unknown"}
+                  </dd>
+                  {result.locationInfo.asn && (
+                    <p className="text-[11px] font-mono text-[var(--text-muted)] mt-0.5">
+                      AS{result.locationInfo.asn}
+                    </p>
+                  )}
+                </div>
+              </dl>
+
+              <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                {result.locationInfo.note}
+              </p>
+            </div>
+          )}
 
           {/* Live HTTPS & DNS Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

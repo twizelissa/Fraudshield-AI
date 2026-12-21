@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
+import UserAvatar from "@/components/UserAvatar";
 import {
   Search,
   ChevronDown,
@@ -49,7 +50,22 @@ const categories = [
   "Other",
 ];
 
-type AdminTab = "reports" | "scans" | "contacts";
+interface AdminAccountStats {
+  id: string;
+  email: string;
+  fullName: string;
+  avatarUrl: string | null;
+  provider: string;
+  role: string;
+  createdAt: string;
+  scanTries: number;
+  highRiskTries: number;
+  imageScans: number;
+  reportsCount: number;
+  lastScanAt: string | null;
+}
+
+type AdminTab = "reports" | "scans" | "accounts" | "contacts";
 
 export default function AdminPage() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -64,6 +80,9 @@ export default function AdminPage() {
   const [reports, setReports] = useState<ScamReportItem[]>([]);
   const [scans, setScans] = useState<RecentScan[]>([]);
   const [contacts, setContacts] = useState<ContactMessageItem[]>([]);
+  const [accounts, setAccounts] = useState<AdminAccountStats[]>([]);
+  const [totalScanTries, setTotalScanTries] = useState(0);
+  const [guestScanTries, setGuestScanTries] = useState(0);
   const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
@@ -81,26 +100,36 @@ export default function AdminPage() {
       if (searchVal.trim()) qParams.set("q", searchVal.trim());
       if (catVal) qParams.set("category", catVal);
 
-      const [reportsRes, statsRes, contactsRes] = await Promise.all([
+      const [reportsRes, statsRes, contactsRes, usersRes] = await Promise.all([
         fetch(`/api/fraudshield/complaints?${qParams.toString()}`, { cache: "no-store" }),
         fetch("/api/fraudshield/stats", { cache: "no-store" }),
         fetch("/api/fraudshield/contact", { cache: "no-store" }),
+        fetch("/api/fraudshield/admin/users", { cache: "no-store" }),
       ]);
 
-      const [reportsJson, statsJson, contactsJson] = await Promise.all([
+      const [reportsJson, statsJson, contactsJson, usersJson] = await Promise.all([
         reportsRes.json(),
         statsRes.json(),
         contactsRes.json(),
+        usersRes.json().catch(() => ({ success: false })),
       ]);
 
       if (reportsJson.success) setReports(reportsJson.data || []);
       if (statsJson.success && statsJson.data?.recentScans) {
         setScans(statsJson.data.recentScans);
       }
+      if (statsJson.success && typeof statsJson.data?.totalScans === "number") {
+        setTotalScanTries(statsJson.data.totalScans);
+      }
       if (statsJson.success && statsJson.data?.storage) {
         setStorageStatus(statsJson.data.storage);
       }
       if (contactsJson.success) setContacts(contactsJson.data || []);
+      if (usersJson.success && usersJson.data) {
+        setAccounts(usersJson.data.accounts || []);
+        setTotalScanTries(usersJson.data.totalScanTries ?? 0);
+        setGuestScanTries(usersJson.data.guestScanTries ?? 0);
+      }
     } catch {
       setError("Could not load admin console records.");
     } finally {
@@ -198,6 +227,7 @@ export default function AdminPage() {
     setReports([]);
     setScans([]);
     setContacts([]);
+    setAccounts([]);
     window.dispatchEvent(new Event("fs-auth-changed"));
   };
 
@@ -309,17 +339,23 @@ export default function AdminPage() {
         </button>
       </header>
 
-      <dl className="grid grid-cols-2 sm:grid-cols-5 gap-4 p-5 rounded-[var(--radius-md)] bg-[var(--surface)]">
+      <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 p-5 rounded-[var(--radius-md)] bg-[var(--surface)]">
+        <div>
+          <dt className="text-sm text-[var(--text-muted)]">Signed-in accounts</dt>
+          <dd className="font-[family-name:var(--font-display)] text-2xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+            {accounts.length}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-[var(--text-muted)]">Total scan tries</dt>
+          <dd className="font-[family-name:var(--font-display)] text-2xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+            {totalScanTries}
+          </dd>
+        </div>
         <div>
           <dt className="text-sm text-[var(--text-muted)]">Community reports</dt>
           <dd className="font-[family-name:var(--font-display)] text-2xl font-bold tabular-nums text-[var(--text)] mt-0.5">
             {reports.length}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-sm text-[var(--text-muted)]">Recent scans</dt>
-          <dd className="font-[family-name:var(--font-display)] text-2xl font-bold tabular-nums text-[var(--text)] mt-0.5">
-            {scans.length}
           </dd>
         </div>
         <div>
@@ -345,6 +381,7 @@ export default function AdminPage() {
       <div role="tablist" aria-label="Admin sections" className="flex flex-wrap gap-2 border-b border-[var(--line)] pb-3">
         {(
           [
+            { id: "accounts", label: `Accounts & tries (${accounts.length})` },
             { id: "reports", label: `Threat reports (${reports.length})` },
             { id: "scans", label: `Scan logs (${scans.length})` },
             { id: "contacts", label: `Contact inquiries (${contacts.length})` },
@@ -490,6 +527,89 @@ export default function AdminPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === "accounts" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--text-muted)]">
+            <span>
+              Registered accounts: <strong className="text-[var(--text)]">{accounts.length}</strong>
+            </span>
+            <span>
+              Anonymous guest scan tries: <strong className="text-[var(--text)] tabular-nums">{guestScanTries}</strong>
+            </span>
+          </div>
+
+          {accounts.length === 0 ? (
+            <p className="py-8 text-base text-[var(--text-muted)] border-y border-[var(--line)]">
+              No signed-in accounts recorded yet.
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--bg)]">
+              <table className="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--line)] bg-[var(--surface)] text-xs font-semibold text-[var(--text-muted)]">
+                    <th className="px-4 py-3">Account</th>
+                    <th className="px-4 py-3">Sign-in method</th>
+                    <th className="px-4 py-3">Scan tries</th>
+                    <th className="px-4 py-3">High risk</th>
+                    <th className="px-4 py-3">Image scans</th>
+                    <th className="px-4 py-3">Reports</th>
+                    <th className="px-4 py-3">Last activity</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {accounts.map((acc) => (
+                    <tr key={acc.id}>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3 min-w-[200px]">
+                          <UserAvatar
+                            name={acc.fullName}
+                            email={acc.email}
+                            avatarUrl={acc.avatarUrl}
+                          />
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[var(--text)] truncate">
+                              {acc.fullName}
+                              {acc.role === "admin" && (
+                                <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--accent)]">
+                                  Admin
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-[var(--text-muted)] truncate">
+                              {acc.email}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 capitalize text-xs font-medium text-[var(--text-muted)]">
+                        {acc.provider}
+                      </td>
+                      <td className="px-4 py-3 font-[family-name:var(--font-mono)] font-bold tabular-nums text-[var(--text)]">
+                        {acc.scanTries}
+                      </td>
+                      <td className="px-4 py-3 font-[family-name:var(--font-mono)] tabular-nums text-[var(--danger)]">
+                        {acc.highRiskTries}
+                      </td>
+                      <td className="px-4 py-3 font-[family-name:var(--font-mono)] tabular-nums text-[var(--text-muted)]">
+                        {acc.imageScans}
+                      </td>
+                      <td className="px-4 py-3 font-[family-name:var(--font-mono)] tabular-nums text-[var(--text-muted)]">
+                        {acc.reportsCount}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-[var(--text-muted)] whitespace-nowrap tabular-nums">
+                        {acc.lastScanAt
+                          ? new Date(acc.lastScanAt).toLocaleString()
+                          : `Joined ${new Date(acc.createdAt).toLocaleDateString()}`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>

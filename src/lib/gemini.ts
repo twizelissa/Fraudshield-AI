@@ -1,5 +1,5 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { ScamAnalysis, MessageType } from "@/types/fraudshield";
+import { ScamAnalysis, MessageType, DomainAgeInfo } from "@/types/fraudshield";
 
 function getGenAI() {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -76,7 +76,8 @@ function runHeuristicFallback(
   text: string,
   hasImage: boolean,
   messageType: MessageType,
-  learnedThreatCount: number
+  learnedThreatCount: number,
+  domainChecks: DomainAgeInfo[] = []
 ): ScamAnalysis {
   const lower = text.toLowerCase();
   const signs: string[] = [];
@@ -94,6 +95,16 @@ function runHeuristicFallback(
     if (p.regex.test(lower)) {
       score += p.weight;
       signs.push(p.label);
+    }
+  }
+
+  for (const d of domainChecks) {
+    if (d.riskSignal === "unregistered") {
+      score += 30;
+      signs.push(`Domain ${d.domain} is not registered or has no active DNS record.`);
+    } else if (d.riskSignal === "very_new") {
+      score += 22;
+      signs.push(`Domain ${d.domain} is newly registered (${d.ageText} old, created ${d.createdAt?.slice(0, 10) || "recently"}).`);
     }
   }
 
@@ -153,6 +164,7 @@ export interface AnalyzeScamOptions {
   messageType?: MessageType;
   learnedThreatCount?: number;
   learnedThreatExamples?: Array<{ snippet: string; category?: string | null }>;
+  domainChecks?: DomainAgeInfo[];
 }
 
 export async function analyzeScam(options: AnalyzeScamOptions): Promise<ScamAnalysis> {
@@ -162,6 +174,7 @@ export async function analyzeScam(options: AnalyzeScamOptions): Promise<ScamAnal
     messageType = "unknown",
     learnedThreatCount = 0,
     learnedThreatExamples = [],
+    domainChecks = [],
   } = options;
 
   const hasImage = Boolean(image?.base64);
@@ -193,6 +206,21 @@ DECISIVENESS DIRECTIVE:
       : `ADAPTIVE THREAT TRAINING MEMORY:
 Baseline threat memory active. This scan will be indexed to improve future checks.`;
 
+  const domainIntelBlock =
+    domainChecks.length > 0
+      ? `LIVE WEBSITE / DOMAIN AGE VERIFICATION (Official ICANN RDAP):
+${domainChecks
+        .map(
+          (d) =>
+            `- Domain: ${d.domain} | Created: ${d.createdAt ? d.createdAt.slice(0, 10) : "Unknown"} | Age: ${d.ageText} | Updated: ${d.updatedAt ? d.updatedAt.slice(0, 10) : "Unknown"} | Expires: ${d.expiresAt ? d.expiresAt.slice(0, 10) : "Unknown"} | Registrar: ${d.registrar || "Unknown"} | Signal: ${d.riskSignal.toUpperCase()} (${d.summary})`
+        )
+        .join("\n")}
+
+DOMAIN AGE DIRECTIVE:
+- Factor the real domain registration age above directly into your risk_score, summary, and warning_signs.
+- A domain under 90 days old or unregistered/NXDOMAIN is a significant fraud/phishing signal if combined with financial requests, job/scholarship offers, or impersonation of an older brand; if a user is simply checking a legitimate new website with no scam claims, explain clearly that the site is newly registered (${domainChecks[0]?.ageText || "new"}) so they should verify ownership independently.`
+      : "";
+
   const prompt = `You are FraudShield, a scam detection and verification engine with web search and multimodal vision capabilities.
 Analyze the following ${typeLabel} ${hasImage ? "screenshot/image and accompanying context" : "text"} and determine whether it is a scam, phishing attempt, fake job offer, fake scholarship, fake grant, fake investment, fraudulent delivery notice, or suspicious offer.
 
@@ -210,6 +238,8 @@ EVALUATION CRITERIA:
 6. Grammar errors, odd phrasing, mismatched company names, or domain spoofing.
 
 ${memoryBlock}
+
+${domainIntelBlock}
 
 Use web search when helpful to verify reported domains, scam templates, or public advisories and include verified URLs in "sources".
 
@@ -261,7 +291,7 @@ CRITICAL RULES:
     responseText = await callGeminiWithRetry(model, contentParts);
   } catch (err) {
     console.warn("Gemini API unavailable or rate-limited; using local heuristic fallback:", err);
-    return runHeuristicFallback(text, hasImage, messageType, learnedThreatCount);
+    return runHeuristicFallback(text, hasImage, messageType, learnedThreatCount, domainChecks);
   }
 
   const cleaned = responseText
@@ -279,7 +309,7 @@ CRITICAL RULES:
     if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
       parsed = JSON.parse(cleaned.substring(firstBrace, lastBrace + 1));
     } else {
-      return runHeuristicFallback(text, hasImage, messageType, learnedThreatCount);
+      return runHeuristicFallback(text, hasImage, messageType, learnedThreatCount, domainChecks);
     }
   }
 

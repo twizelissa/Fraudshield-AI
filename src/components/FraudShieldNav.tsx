@@ -6,12 +6,14 @@ import { Menu, X } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import FraudShieldLogo from "@/components/FraudShieldLogo";
+import UserAvatar from "@/components/UserAvatar";
 
 interface NavUser {
   id: string;
   email: string;
   name: string;
   role: "user" | "admin";
+  avatarUrl?: string | null;
 }
 
 const navLinks = [
@@ -113,9 +115,12 @@ export default function FraudShieldNav() {
         <div className="hidden md:flex items-center gap-2 shrink-0">
           {user ? (
             <>
-              <span className="text-sm font-medium text-[var(--text-muted)] max-w-[140px] truncate px-2">
-                {user.name}
-              </span>
+              <div className="inline-flex items-center gap-2 px-2">
+                <UserAvatar name={user.name} email={user.email} avatarUrl={user.avatarUrl} />
+                <span className="text-sm font-medium text-[var(--text)] max-w-[140px] truncate">
+                  {user.name}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={handleSignOut}
@@ -188,9 +193,12 @@ export default function FraudShieldNav() {
             <div className="pt-3 mt-2 border-t border-[var(--line)] flex flex-col gap-2">
               {user ? (
                 <div className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)]">
-                  <span className="text-sm font-medium text-[var(--text)] truncate">
-                    {user.email}
-                  </span>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <UserAvatar name={user.name} email={user.email} avatarUrl={user.avatarUrl} />
+                    <span className="text-sm font-medium text-[var(--text)] truncate">
+                      {user.email}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={handleSignOut}

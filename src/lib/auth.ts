@@ -11,6 +11,7 @@ export interface SessionUser {
   name: string;
   role: "user" | "admin";
   provider: "email" | "google" | "supabase";
+  avatarUrl?: string | null;
 }
 
 interface SessionPayload extends SessionUser {
@@ -97,6 +98,7 @@ export function verifySessionToken(token: string | undefined): SessionUser | nul
       name: payload.name,
       role: isAdminEmail(payload.email) ? "admin" : payload.role,
       provider: payload.provider,
+      avatarUrl: payload.avatarUrl ?? null,
     };
   } catch {
     return null;
@@ -118,6 +120,7 @@ export async function getCurrentUser(req: NextRequest): Promise<SessionUser | nu
         name: gUser.name || gUser.email.split("@")[0],
         role: isAdminEmail(gUser.email) ? "admin" : "user",
         provider: "google",
+        avatarUrl: gUser.picture ?? null,
       };
     }
   }
@@ -135,6 +138,7 @@ export async function getCurrentUser(req: NextRequest): Promise<SessionUser | nu
             data.user.email.split("@")[0],
           role: isAdminEmail(data.user.email) ? "admin" : "user",
           provider: "supabase",
+          avatarUrl: (data.user.user_metadata?.avatar_url as string | undefined) || (data.user.user_metadata?.picture as string | undefined) || null,
         };
       }
     } catch {

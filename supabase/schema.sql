@@ -6,6 +6,7 @@ create table if not exists public.users (
   email text unique not null,
   full_name text not null,
   password_hash text,
+  avatar_url text,
   provider text not null default 'email',
   role text not null default 'user',
   created_at timestamptz not null default now()
@@ -31,6 +32,7 @@ create table if not exists public.scam_checks (
   visual_indicators jsonb not null default '[]'::jsonb,
   decisiveness_factor text,
   user_email text,
+  domain_checks jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
 

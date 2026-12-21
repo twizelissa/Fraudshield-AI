@@ -12,6 +12,7 @@ import {
   Check,
   ScanText,
   Database,
+  Globe,
 } from "lucide-react";
 import { ScamAnalysis, ScamReportItem } from "@/types/fraudshield";
 import RiskGauge from "./RiskGauge";
@@ -90,6 +91,14 @@ export default function ScamResultCard({ result, onReset }: ScamResultCardProps)
       `Confidence: ${result.confidence_level}`,
       "",
       `Summary: ${result.summary}`,
+      result.domain_checks && result.domain_checks.length
+        ? `\nWebsite & domain age:\n${result.domain_checks
+            .map(
+              (d) =>
+                `- ${d.domain}: ${d.ageText} (created ${d.createdAt ? d.createdAt.slice(0, 10) : "unknown"}, expires ${d.expiresAt ? d.expiresAt.slice(0, 10) : "unknown"})`
+            )
+            .join("\n")}`
+        : "",
       result.extracted_text ? `\nExtracted screenshot text:\n${result.extracted_text}` : "",
       result.warning_signs.length
         ? `\nWarning signs:\n${result.warning_signs.map((w) => `- ${w}`).join("\n")}`
@@ -236,6 +245,109 @@ export default function ScamResultCard({ result, onReset }: ScamResultCardProps)
             )}
           </div>
         </div>
+
+        {result.domain_checks && result.domain_checks.length > 0 && (
+          <div className="p-5 sm:p-6 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-[var(--text)] flex items-center gap-2">
+                <Globe className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                Website &amp; domain age verification
+              </h3>
+              <span className="text-xs font-mono text-[var(--text-muted)]">
+                Live RDAP registry check
+              </span>
+            </div>
+
+            <div className="overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--bg)]">
+              <table className="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--line)] bg-[var(--surface)] text-xs font-semibold text-[var(--text-muted)]">
+                    <th className="px-4 py-2.5">Domain</th>
+                    <th className="px-4 py-2.5">Created on</th>
+                    <th className="px-4 py-2.5">Age</th>
+                    <th className="px-4 py-2.5">Updated on</th>
+                    <th className="px-4 py-2.5">Expires on</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {result.domain_checks.map((d) => {
+                    const badgeStyle =
+                      d.riskSignal === "very_new" || d.riskSignal === "unregistered"
+                        ? {
+                            bg: "var(--danger-surface)",
+                            border: "var(--danger-line)",
+                            text: "var(--danger)",
+                            label: d.riskSignal === "unregistered" ? "Unregistered" : "Newly registered",
+                          }
+                        : d.riskSignal === "young"
+                          ? {
+                              bg: "var(--caution-surface)",
+                              border: "var(--caution-line)",
+                              text: "var(--caution)",
+                              label: "Under 1 year",
+                            }
+                          : d.riskSignal === "established"
+                            ? {
+                                bg: "var(--safe-surface)",
+                                border: "var(--safe-line)",
+                                text: "var(--safe)",
+                                label: "Established",
+                              }
+                            : {
+                                bg: "var(--surface)",
+                                border: "var(--line)",
+                                text: "var(--text-muted)",
+                                label: "Unverified",
+                              };
+
+                    return (
+                      <tr key={d.domain} className="align-top">
+                        <td className="px-4 py-3 font-mono text-xs sm:text-sm font-semibold text-[var(--text)]">
+                          <div>{d.domain}</div>
+                          {d.registrar && (
+                            <div className="font-sans text-[11px] font-normal text-[var(--text-muted)] mt-0.5">
+                              {d.registrar}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-xs sm:text-sm text-[var(--text)] whitespace-nowrap">
+                          {d.createdAt ? d.createdAt.slice(0, 10) : "—"}
+                        </td>
+                        <td className="px-4 py-3 text-xs sm:text-sm">
+                          <div className="font-semibold text-[var(--text)] whitespace-nowrap">
+                            {d.ageText}
+                          </div>
+                          <span
+                            className="mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+                            style={{
+                              backgroundColor: badgeStyle.bg,
+                              borderColor: badgeStyle.border,
+                              color: badgeStyle.text,
+                            }}
+                          >
+                            {badgeStyle.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-xs sm:text-sm text-[var(--text-muted)] whitespace-nowrap">
+                          {d.updatedAt ? d.updatedAt.slice(0, 10) : "—"}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-xs sm:text-sm text-[var(--text-muted)] whitespace-nowrap">
+                          {d.expiresAt ? d.expiresAt.slice(0, 10) : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <ul className="space-y-1 text-xs sm:text-sm text-[var(--text-muted)]">
+              {result.domain_checks.map((d) => (
+                <li key={`sum-${d.domain}`}>{d.summary}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {(result.has_image || result.extracted_text) && (
           <div className="p-5 sm:p-6 rounded-[var(--radius-md)] bg-[var(--surface)] space-y-4">

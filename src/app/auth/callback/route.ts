@@ -22,6 +22,10 @@ export async function GET(request: Request) {
       const name =
         (data.user.user_metadata?.full_name as string | undefined) ||
         email.split("@")[0];
+      const avatarUrl =
+        (data.user.user_metadata?.avatar_url as string | undefined) ||
+        (data.user.user_metadata?.picture as string | undefined) ||
+        null;
       const role = isAdminEmail(email) ? "admin" : "user";
 
       const dbUser = await upsertOAuthUser({
@@ -29,6 +33,7 @@ export async function GET(request: Request) {
         fullName: name,
         provider: "google",
         role,
+        avatarUrl,
       });
 
       const token = createSessionToken({
@@ -37,6 +42,7 @@ export async function GET(request: Request) {
         name: dbUser.fullName,
         role: role as "user" | "admin",
         provider: "google",
+        avatarUrl: dbUser.avatarUrl ?? avatarUrl,
       });
 
       const res = NextResponse.redirect(`${origin}${next}`);

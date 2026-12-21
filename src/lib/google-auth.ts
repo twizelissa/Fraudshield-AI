@@ -1,6 +1,7 @@
 export interface GoogleUser {
   email: string;
   name: string | null;
+  picture: string | null;
   exp: number;
 }
 
@@ -22,6 +23,7 @@ export async function verifyGoogleToken(idToken: string): Promise<GoogleUser | n
     return {
       email: String(info.email).toLowerCase(),
       name: info.name ?? null,
+      picture: typeof info.picture === "string" ? info.picture : null,
       exp: Number(info.exp) || 0,
     };
   } catch {

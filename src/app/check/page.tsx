@@ -25,9 +25,10 @@ import {
   ExternalLink,
   ChevronDown,
 } from "lucide-react";
-import { ScamAnalysis, MessageType, AnalyzeResponse } from "@/types/fraudshield";
+import { ScamAnalysis, MessageType, AnalyzeResponse, DomainAgeInfo } from "@/types/fraudshield";
 import ScamResultCard from "@/components/ScamResultCard";
 import FraudShieldLogo from "@/components/FraudShieldLogo";
+import UserAvatar from "@/components/UserAvatar";
 import { cn } from "@/lib/utils";
 
 const messageTypes: { value: MessageType | ""; label: string }[] = [
@@ -72,6 +73,7 @@ interface WorkspaceUser {
   email: string;
   name: string;
   role: "user" | "admin";
+  avatarUrl?: string | null;
 }
 
 interface HistoryCheck {
@@ -93,6 +95,7 @@ interface HistoryCheck {
   extractedText: string | null;
   visualIndicators: string[];
   decisivenessFactor: string | null;
+  domainChecks?: DomainAgeInfo[];
   createdAt: string;
 }
 
@@ -171,6 +174,7 @@ function historyToTurn(item: HistoryCheck): ThreadTurn {
       extracted_text: item.extractedText || undefined,
       visual_indicators: item.visualIndicators,
       decisiveness_factor: item.decisivenessFactor || undefined,
+      domain_checks: item.domainChecks || [],
     },
   };
 }
@@ -444,10 +448,11 @@ function ScannerWorkspace() {
 
     const hasImage = Boolean(selectedImage);
     const trimmed = text.trim();
-    const hasText = trimmed.length >= 10;
+    const looksLikeDomain = /[a-z0-9-]+\.[a-z]{2,}/i.test(trimmed);
+    const hasText = trimmed.length >= 10 || looksLikeDomain;
 
     if (!hasImage && !hasText) {
-      setError("Drop a screenshot or enter at least 10 characters of text.");
+      setError("Drop a screenshot, enter a website domain (e.g. example.com), or paste at least 10 characters.");
       return;
     }
 
@@ -619,8 +624,10 @@ function ScannerWorkspace() {
     return { today, earlier };
   }, [filteredHistory]);
 
+  const trimmedInput = text.trim();
+  const looksLikeDomain = /[a-z0-9-]+\.[a-z]{2,}/i.test(trimmedInput);
   const isSubmitDisabled =
-    loading || (!selectedImage && text.trim().length < 10) || isOverLimit;
+    loading || (!selectedImage && trimmedInput.length < 10 && !looksLikeDomain) || isOverLimit;
 
   const firstName = user?.name?.split(" ")[0] || "";
   const activeTitle =
@@ -874,9 +881,7 @@ function ScannerWorkspace() {
         {user ? (
           <div className="flex items-center justify-between gap-2 px-2 py-2 rounded-[var(--radius-md)] bg-[var(--bg)] border border-[var(--line)]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-8 w-8 rounded-full bg-[var(--accent)] text-white text-xs font-bold flex items-center justify-center shrink-0">
-                {(user.name || user.email).charAt(0).toUpperCase()}
-              </div>
+              <UserAvatar name={user.name} email={user.email} avatarUrl={user.avatarUrl} />
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[var(--text)] truncate">{user.name}</p>
                 <p className="text-[11px] text-[var(--text-muted)] truncate">{user.email}</p>
@@ -1302,7 +1307,7 @@ function ScannerWorkspace() {
                   placeholder={
                     selectedImage
                       ? "Add optional context about this screenshot, or press Enter to scan…"
-                      : "Message FraudShield — paste suspicious text, drag & drop a screenshot, or press Ctrl+V…"
+                      : "Message FraudShield — paste suspicious text, enter a website (e.g. domarilabs.tech), or drop a screenshot…"
                   }
                   className="w-full resize-none bg-transparent text-sm sm:text-[0.9375rem] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none max-h-[180px] leading-relaxed"
                 />

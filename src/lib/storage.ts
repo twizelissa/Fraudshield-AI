@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { prisma } from "@/lib/db";
 import { getSupabaseAdminClient, isSupabaseStorageConfigured } from "@/lib/supabase/admin";
 import { getGoogleDriveStatus } from "@/lib/google-drive";
+import { DomainAgeInfo } from "@/types/fraudshield";
 
 function newId(prefix: string): string {
   return `${prefix}_${crypto.randomBytes(8).toString("hex")}`;
@@ -12,6 +13,7 @@ export interface StoredUser {
   email: string;
   fullName: string;
   passwordHash: string | null;
+  avatarUrl: string | null;
   provider: string;
   role: string;
   createdAt: string;
@@ -54,6 +56,7 @@ export interface StoredScamCheckDetail extends StoredScamCheckSummary {
   visualIndicators: string[];
   decisivenessFactor: string | null;
   userEmail: string | null;
+  domainChecks: DomainAgeInfo[];
 }
 
 export interface StoredContactMessage {
@@ -94,6 +97,7 @@ export async function findUserByEmail(email: string): Promise<StoredUser | null>
         email: data.email,
         fullName: data.full_name,
         passwordHash: data.password_hash ?? null,
+        avatarUrl: data.avatar_url ?? null,
         provider: data.provider || "email",
         role: data.role || "user",
         createdAt: data.created_at,
@@ -110,6 +114,7 @@ export async function findUserByEmail(email: string): Promise<StoredUser | null>
     email: row.email,
     fullName: row.fullName,
     passwordHash: row.passwordHash,
+    avatarUrl: row.avatarUrl ?? null,
     provider: row.provider,
     role: row.role,
     createdAt: row.createdAt.toISOString(),
@@ -120,6 +125,7 @@ export async function createUser(input: {
   email: string;
   fullName: string;
   passwordHash?: string | null;
+  avatarUrl?: string | null;
   provider: string;
   role: string;
 }): Promise<StoredUser> {
@@ -134,6 +140,7 @@ export async function createUser(input: {
         email: normalized,
         full_name: input.fullName,
         password_hash: input.passwordHash ?? null,
+        avatar_url: input.avatarUrl ?? null,
         provider: input.provider,
         role: input.role,
       })
@@ -146,6 +153,7 @@ export async function createUser(input: {
         email: data.email,
         fullName: data.full_name,
         passwordHash: data.password_hash ?? null,
+        avatarUrl: data.avatar_url ?? null,
         provider: data.provider,
         role: data.role,
         createdAt: data.created_at,
@@ -161,6 +169,7 @@ export async function createUser(input: {
       email: normalized,
       fullName: input.fullName,
       passwordHash: input.passwordHash ?? null,
+      avatarUrl: input.avatarUrl ?? null,
       provider: input.provider,
       role: input.role,
     },
@@ -171,6 +180,7 @@ export async function createUser(input: {
     email: created.email,
     fullName: created.fullName,
     passwordHash: created.passwordHash,
+    avatarUrl: created.avatarUrl ?? null,
     provider: created.provider,
     role: created.role,
     createdAt: created.createdAt.toISOString(),
@@ -182,6 +192,7 @@ export async function upsertOAuthUser(input: {
   fullName: string;
   provider: string;
   role: string;
+  avatarUrl?: string | null;
 }): Promise<StoredUser> {
   const normalized = input.email.trim().toLowerCase();
   const sb = getSupabaseAdminClient();
@@ -190,7 +201,7 @@ export async function upsertOAuthUser(input: {
     if (existing) {
       const { data, error } = await sb
         .from("users")
-        .update({ full_name: input.fullName, role: input.role })
+        .update({ full_name: input.fullName, role: input.role, ...(input.avatarUrl ? { avatar_url: input.avatarUrl } : {}) })
         .eq("email", normalized)
         .select("*")
         .single();
@@ -200,6 +211,7 @@ export async function upsertOAuthUser(input: {
           email: data.email,
           fullName: data.full_name,
           passwordHash: data.password_hash ?? null,
+          avatarUrl: data.avatar_url ?? null,
           provider: data.provider,
           role: data.role,
           createdAt: data.created_at,
@@ -210,6 +222,7 @@ export async function upsertOAuthUser(input: {
         email: normalized,
         fullName: input.fullName,
         passwordHash: null,
+        avatarUrl: input.avatarUrl ?? null,
         provider: input.provider,
         role: input.role,
       });
@@ -218,10 +231,11 @@ export async function upsertOAuthUser(input: {
 
   const dbUser = await prisma.user.upsert({
     where: { email: normalized },
-    update: { fullName: input.fullName, role: input.role },
+    update: { fullName: input.fullName, role: input.role, ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}) },
     create: {
       email: normalized,
       fullName: input.fullName,
+      avatarUrl: input.avatarUrl ?? null,
       provider: input.provider,
       role: input.role,
     },
@@ -232,6 +246,7 @@ export async function upsertOAuthUser(input: {
     email: dbUser.email,
     fullName: dbUser.fullName,
     passwordHash: dbUser.passwordHash,
+    avatarUrl: dbUser.avatarUrl ?? null,
     provider: dbUser.provider,
     role: dbUser.role,
     createdAt: dbUser.createdAt.toISOString(),
@@ -361,6 +376,7 @@ export async function createScamCheck(input: {
   visualIndicators?: string[];
   decisivenessFactor?: string | null;
   userEmail?: string | null;
+  domainChecks?: DomainAgeInfo[];
 }): Promise<string> {
   const sb = getSupabaseAdminClient();
   if (sb) {
@@ -387,6 +403,7 @@ export async function createScamCheck(input: {
         visual_indicators: input.visualIndicators ?? [],
         decisiveness_factor: input.decisivenessFactor ?? null,
         user_email: input.userEmail ? input.userEmail.trim().toLowerCase() : null,
+        domain_checks: input.domainChecks ?? [],
       })
       .select("id")
       .single();
@@ -419,10 +436,24 @@ export async function createScamCheck(input: {
       visualIndicators: JSON.stringify(input.visualIndicators ?? []),
       decisivenessFactor: input.decisivenessFactor ?? null,
       userEmail: input.userEmail ? input.userEmail.trim().toLowerCase() : null,
+      domainChecks: JSON.stringify(input.domainChecks ?? []),
     },
   });
 
   return record.id;
+}
+
+function parseDomainChecks(val: unknown): DomainAgeInfo[] {
+  if (Array.isArray(val)) return val as DomainAgeInfo[];
+  if (typeof val === "string") {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? (parsed as DomainAgeInfo[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
 }
 
 function parseJsonStringArray(val: unknown): string[] {
@@ -473,6 +504,7 @@ export async function listUserScamChecks(
         visualIndicators: parseJsonStringArray(r.visual_indicators),
         decisivenessFactor: r.decisiveness_factor ?? null,
         userEmail: r.user_email ?? null,
+        domainChecks: parseDomainChecks(r.domain_checks),
         createdAt: r.created_at,
       }));
     }
@@ -506,6 +538,7 @@ export async function listUserScamChecks(
     visualIndicators: parseJsonStringArray(r.visualIndicators),
     decisivenessFactor: r.decisivenessFactor ?? null,
     userEmail: r.userEmail ?? null,
+    domainChecks: parseDomainChecks(r.domainChecks),
     createdAt: r.createdAt.toISOString(),
   }));
 }
@@ -857,4 +890,167 @@ export async function listContactMessages(take = 100): Promise<StoredContactMess
     status: r.status,
     createdAt: r.createdAt.toISOString(),
   }));
+}
+
+
+export interface AdminAccountStats {
+  id: string;
+  email: string;
+  fullName: string;
+  avatarUrl: string | null;
+  provider: string;
+  role: string;
+  createdAt: string;
+  scanTries: number;
+  highRiskTries: number;
+  imageScans: number;
+  reportsCount: number;
+  lastScanAt: string | null;
+}
+
+export async function listAdminAccountsWithStats(): Promise<{
+  accounts: AdminAccountStats[];
+  totalScanTries: number;
+  guestScanTries: number;
+}> {
+  const sb = getSupabaseAdminClient();
+  let usersList: StoredUser[] = [];
+  let checksList: Array<{
+    userEmail: string | null;
+    riskScore: number;
+    hasImage: boolean;
+    createdAt: string;
+  }> = [];
+  let reportsList: Array<{ userEmail: string | null }> = [];
+
+  if (sb) {
+    const [uRes, cRes, rRes] = await Promise.all([
+      sb.from("users").select("*").order("created_at", { ascending: false }).limit(200),
+      sb
+        .from("scam_checks")
+        .select("user_email, risk_score, has_image, created_at")
+        .order("created_at", { ascending: false })
+        .limit(1000),
+      sb.from("scam_reports").select("user_email").limit(1000),
+    ]);
+
+    if (!uRes.error && uRes.data) {
+      usersList = uRes.data.map((u) => ({
+        id: u.id,
+        email: u.email,
+        fullName: u.full_name,
+        passwordHash: null,
+        avatarUrl: u.avatar_url ?? null,
+        provider: u.provider || "email",
+        role: u.role || "user",
+        createdAt: u.created_at,
+      }));
+    }
+    if (!cRes.error && cRes.data) {
+      checksList = cRes.data.map((c) => ({
+        userEmail: c.user_email ? String(c.user_email).toLowerCase() : null,
+        riskScore: Number(c.risk_score) || 0,
+        hasImage: Boolean(c.has_image),
+        createdAt: c.created_at,
+      }));
+    }
+    if (!rRes.error && rRes.data) {
+      reportsList = rRes.data.map((r) => ({
+        userEmail: r.user_email ? String(r.user_email).toLowerCase() : null,
+      }));
+    }
+  } else {
+    const [uRows, cRows, rRows] = await Promise.all([
+      prisma.user.findMany({ orderBy: { createdAt: "desc" }, take: 200 }),
+      prisma.scamCheck.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 1000,
+        select: { userEmail: true, riskScore: true, hasImage: true, createdAt: true },
+      }),
+      prisma.scamReport.findMany({
+        take: 1000,
+        select: { userEmail: true },
+      }),
+    ]);
+
+    usersList = uRows.map((u) => ({
+      id: u.id,
+      email: u.email,
+      fullName: u.fullName,
+      passwordHash: null,
+      avatarUrl: u.avatarUrl ?? null,
+      provider: u.provider,
+      role: u.role,
+      createdAt: u.createdAt.toISOString(),
+    }));
+    checksList = cRows.map((c) => ({
+      userEmail: c.userEmail ? c.userEmail.toLowerCase() : null,
+      riskScore: c.riskScore,
+      hasImage: c.hasImage,
+      createdAt: c.createdAt.toISOString(),
+    }));
+    reportsList = rRows.map((r) => ({
+      userEmail: r.userEmail ? r.userEmail.toLowerCase() : null,
+    }));
+  }
+
+  const checkAgg = new Map<
+    string,
+    { scanTries: number; highRiskTries: number; imageScans: number; lastScanAt: string | null }
+  >();
+  let guestScanTries = 0;
+
+  for (const c of checksList) {
+    if (!c.userEmail) {
+      guestScanTries += 1;
+      continue;
+    }
+    const prev = checkAgg.get(c.userEmail) || {
+      scanTries: 0,
+      highRiskTries: 0,
+      imageScans: 0,
+      lastScanAt: null,
+    };
+    prev.scanTries += 1;
+    if (c.riskScore > 70) prev.highRiskTries += 1;
+    if (c.hasImage) prev.imageScans += 1;
+    if (!prev.lastScanAt || c.createdAt > prev.lastScanAt) {
+      prev.lastScanAt = c.createdAt;
+    }
+    checkAgg.set(c.userEmail, prev);
+  }
+
+  const reportAgg = new Map<string, number>();
+  for (const r of reportsList) {
+    if (!r.userEmail) continue;
+    reportAgg.set(r.userEmail, (reportAgg.get(r.userEmail) || 0) + 1);
+  }
+
+  const accounts: AdminAccountStats[] = usersList.map((u) => {
+    const email = u.email.toLowerCase();
+    const stats = checkAgg.get(email);
+    return {
+      id: u.id,
+      email: u.email,
+      fullName: u.fullName,
+      avatarUrl: u.avatarUrl,
+      provider: u.provider,
+      role: u.role,
+      createdAt: u.createdAt,
+      scanTries: stats?.scanTries ?? 0,
+      highRiskTries: stats?.highRiskTries ?? 0,
+      imageScans: stats?.imageScans ?? 0,
+      reportsCount: reportAgg.get(email) ?? 0,
+      lastScanAt: stats?.lastScanAt ?? null,
+    };
+  });
+
+  // Sort by most active tries first, then newest joined
+  accounts.sort((a, b) => b.scanTries - a.scanTries || b.createdAt.localeCompare(a.createdAt));
+
+  return {
+    accounts,
+    totalScanTries: checksList.length,
+    guestScanTries,
+  };
 }

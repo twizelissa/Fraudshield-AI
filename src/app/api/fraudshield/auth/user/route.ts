@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
     fullName: gUser.name || gUser.email.split("@")[0],
     provider: "google",
     role,
+    avatarUrl: gUser.picture ?? null,
   });
 
   const sessionUser = {
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
     name: dbUser.fullName,
     role: role as "user" | "admin",
     provider: "google" as const,
+    avatarUrl: dbUser.avatarUrl ?? gUser.picture ?? null,
   };
 
   const token = createSessionToken(sessionUser);

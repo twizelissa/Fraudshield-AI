@@ -1,3 +1,15 @@
+export interface DomainAgeInfo {
+  domain: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+  expiresAt: string | null;
+  ageText: string;
+  ageDays: number | null;
+  registrar: string | null;
+  riskSignal: "very_new" | "young" | "established" | "unregistered" | "unknown";
+  summary: string;
+}
+
 export interface ScamAnalysis {
   risk_score: number;
   risk_level: "Low Risk" | "Medium Risk" | "High Risk";
@@ -23,6 +35,7 @@ export interface ScamAnalysis {
   image_preview?: string;
   image_url?: string | null;
   drive_file_id?: string | null;
+  domain_checks?: DomainAgeInfo[];
   learned_patterns_count?: number;
   decisiveness_factor?: string;
   matched_learned_patterns?: string[];

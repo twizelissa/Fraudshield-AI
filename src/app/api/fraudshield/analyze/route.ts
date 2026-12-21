@@ -10,6 +10,7 @@ import {
 } from "@/lib/storage";
 import { uploadImageToGoogleDrive } from "@/lib/google-drive";
 import { getCurrentUser } from "@/lib/auth";
+import { extractDomainsFromText, inspectDomainsInText } from "@/lib/domain-age";
 import { AnalyzeRequest, MessageType } from "@/types/fraudshield";
 
 export const maxDuration = 90;
@@ -23,9 +24,10 @@ export async function POST(req: NextRequest) {
     const hasImage = Boolean(imageBase64 && imageBase64.trim().length > 50);
     const textContent = (inputText || "").trim();
 
-    if (!hasImage && (!textContent || textContent.length < 10)) {
+    const inputDomains = extractDomainsFromText(textContent, 3);
+    if (!hasImage && inputDomains.length === 0 && (!textContent || textContent.length < 10)) {
       return NextResponse.json(
-        { success: false, error: "Upload a screenshot or enter at least 10 characters." },
+        { success: false, error: "Upload a screenshot, enter a website domain/URL, or paste at least 10 characters." },
         { status: 400 }
       );
     }
@@ -66,6 +68,10 @@ export async function POST(req: NextRequest) {
       console.error("Non-blocking threat memory retrieval note:", memError);
     }
 
+    // 1b. Look up live RDAP domain registration age for any websites in the input text
+    const initialDomainChecks =
+      inputDomains.length > 0 ? await inspectDomainsInText(textContent, 3) : [];
+
     // 2. Run Gemini scam analysis + Google Drive image upload in parallel
     const [analysis, driveUpload] = await Promise.all([
       analyzeScam({
@@ -79,6 +85,7 @@ export async function POST(req: NextRequest) {
         messageType: (selectedType as MessageType) ?? "unknown",
         learnedThreatCount,
         learnedThreatExamples,
+        domainChecks: initialDomainChecks,
       }),
       hasImage
         ? uploadImageToGoogleDrive({
@@ -91,6 +98,19 @@ export async function POST(req: NextRequest) {
           })
         : Promise.resolve(null),
     ]);
+
+    // 2b. If screenshot OCR revealed additional domains not already checked, look up their age too
+    let allDomainChecks = [...initialDomainChecks];
+    if (analysis.extracted_text) {
+      const checkedSet = new Set(allDomainChecks.map((d) => d.domain));
+      const ocrDomains = extractDomainsFromText(analysis.extracted_text, 3).filter(
+        (d) => !checkedSet.has(d)
+      );
+      if (ocrDomains.length > 0) {
+        const extraChecks = await inspectDomainsInText(ocrDomains.join(" "), 3);
+        allDomainChecks = [...allDomainChecks, ...extraChecks].slice(0, 4);
+      }
+    }
 
     // 3. Match against community reports stored in Supabase
     let matchingReports: StoredScamReport[] = [];
@@ -159,6 +179,7 @@ export async function POST(req: NextRequest) {
         visualIndicators: analysis.visual_indicators || [],
         decisivenessFactor: analysis.decisiveness_factor || null,
         userEmail: currentUser?.email ?? null,
+        domainChecks: allDomainChecks,
       });
     } catch (dbError) {
       console.error("Non-blocking DB logging note:", dbError);
@@ -172,6 +193,7 @@ export async function POST(req: NextRequest) {
         has_image: hasImage,
         image_url: driveUpload?.webViewLink ?? null,
         drive_file_id: driveUpload?.fileId ?? null,
+        domain_checks: allDomainChecks,
         matchingReports,
       },
     });

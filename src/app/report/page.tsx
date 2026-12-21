@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 import { Flag, CheckCircle2, AlertCircle, ChevronDown, ArrowRight, UploadCloud, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const scamCategories = [
   "Fake job",
@@ -37,6 +38,7 @@ export default function ReportPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [user, setUser] = useState<UserState | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -297,6 +299,10 @@ export default function ReportPage() {
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
+                if (!file.type.startsWith("image/")) {
+                  setError("Upload an image file (PNG, JPG, or WebP).");
+                  return;
+                }
                 if (file.size > 10 * 1024 * 1024) {
                   setError("Image size must be under 10 MB.");
                   return;
@@ -310,22 +316,33 @@ export default function ReportPage() {
                     mimeType: file.type || "image/png",
                     fileName: file.name,
                   });
+                  setError(null);
                 };
                 reader.readAsDataURL(file);
               }}
             />
             {evidenceImage ? (
               <div className="p-3 rounded-[var(--radius-md)] border border-[var(--line-strong)] bg-[var(--bg)] flex items-center justify-between gap-3">
-                <span className="text-sm font-medium text-[var(--text)] truncate">
-                  {evidenceImage.fileName}
-                </span>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-12 w-12 rounded-[var(--radius-sm)] overflow-hidden border border-[var(--line)] bg-[var(--surface)] shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={evidenceImage.dataUrl}
+                      alt="Evidence screenshot preview"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <span className="text-sm font-medium text-[var(--text)] truncate">
+                    {evidenceImage.fileName}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
                     setEvidenceImage(null);
                     if (fileRef.current) fileRef.current.value = "";
                   }}
-                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--line-strong)] cursor-pointer"
+                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border border-[var(--line-strong)] cursor-pointer shrink-0"
                   aria-label="Remove screenshot"
                 >
                   <X className="h-4 w-4" />
@@ -334,11 +351,47 @@ export default function ReportPage() {
             ) : (
               <button
                 type="button"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (!file) return;
+                  if (!file.type.startsWith("image/")) {
+                    setError("Drop an image file (PNG, JPG, or WebP).");
+                    return;
+                  }
+                  if (file.size > 10 * 1024 * 1024) {
+                    setError("Image size must be under 10 MB.");
+                    return;
+                  }
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    const dataUrl = reader.result as string;
+                    setEvidenceImage({
+                      dataUrl,
+                      base64: dataUrl.split(",")[1] || "",
+                      mimeType: file.type || "image/png",
+                      fileName: file.name,
+                    });
+                    setError(null);
+                  };
+                  reader.readAsDataURL(file);
+                }}
                 onClick={() => fileRef.current?.click()}
-                className="w-full min-h-[56px] px-4 py-3 rounded-[var(--radius-md)] border border-dashed border-[var(--line-strong)] bg-[var(--bg)] hover:border-[var(--accent)] text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text)] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className={cn(
+                  "w-full min-h-[88px] px-4 py-4 rounded-[var(--radius-md)] border border-dashed text-sm font-medium flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer",
+                  isDragging
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                    : "border-[var(--line-strong)] bg-[var(--bg)] hover:border-[var(--accent)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                )}
               >
-                <UploadCloud className="h-4 w-4" aria-hidden="true" />
-                Attach screenshot evidence
+                <UploadCloud className="h-5 w-5" aria-hidden="true" />
+                <span>Drag &amp; drop screenshot evidence here, or click to upload</span>
               </button>
             )}
           </div>

@@ -35,6 +35,7 @@ model ScamCheck {
   extractedText      String?
   visualIndicators   String?
   decisivenessFactor String?
+  userEmail          String?
   createdAt          DateTime   @default(now())
   feedback           Feedback[]
 }

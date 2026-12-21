@@ -30,6 +30,7 @@ create table if not exists public.scam_checks (
   extracted_text text,
   visual_indicators jsonb not null default '[]'::jsonb,
   decisiveness_factor text,
+  user_email text,
   created_at timestamptz not null default now()
 );
 
@@ -65,6 +66,7 @@ create table if not exists public.contact_messages (
 );
 
 create index if not exists idx_scam_checks_created_at on public.scam_checks (created_at desc);
+create index if not exists idx_scam_checks_user_email on public.scam_checks (user_email, created_at desc);
 create index if not exists idx_scam_reports_created_at on public.scam_reports (created_at desc);
 create index if not exists idx_scam_reports_category on public.scam_reports (category);
 create index if not exists idx_feedback_scam_check_id on public.feedback (scam_check_id);

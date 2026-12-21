@@ -11,8 +11,8 @@ import { upsertOAuthUser } from "@/lib/storage";
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const rawNext = searchParams.get("next") ?? "/";
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+  const rawNext = searchParams.get("next") ?? "/check";
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/check";
 
   if (code) {
     const supabase = await createServerSupabaseClient();

@@ -44,6 +44,18 @@ export interface StoredScamCheckSummary {
   createdAt: string;
 }
 
+export interface StoredScamCheckDetail extends StoredScamCheckSummary {
+  selectedType: string | null;
+  summary: string;
+  warningSigns: string[];
+  recommendedActions: string[];
+  sources: string[];
+  disclaimer: string;
+  visualIndicators: string[];
+  decisivenessFactor: string | null;
+  userEmail: string | null;
+}
+
 export interface StoredContactMessage {
   id: string;
   name: string;
@@ -348,6 +360,7 @@ export async function createScamCheck(input: {
   extractedText?: string | null;
   visualIndicators?: string[];
   decisivenessFactor?: string | null;
+  userEmail?: string | null;
 }): Promise<string> {
   const sb = getSupabaseAdminClient();
   if (sb) {
@@ -373,6 +386,7 @@ export async function createScamCheck(input: {
         extracted_text: input.extractedText ?? null,
         visual_indicators: input.visualIndicators ?? [],
         decisiveness_factor: input.decisivenessFactor ?? null,
+        user_email: input.userEmail ? input.userEmail.trim().toLowerCase() : null,
       })
       .select("id")
       .single();
@@ -404,10 +418,118 @@ export async function createScamCheck(input: {
       extractedText: input.extractedText ?? null,
       visualIndicators: JSON.stringify(input.visualIndicators ?? []),
       decisivenessFactor: input.decisivenessFactor ?? null,
+      userEmail: input.userEmail ? input.userEmail.trim().toLowerCase() : null,
     },
   });
 
   return record.id;
+}
+
+function parseJsonStringArray(val: unknown): string[] {
+  if (Array.isArray(val)) return val.map((v) => String(v));
+  if (typeof val === "string") {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? parsed.map((v) => String(v)) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+export async function listUserScamChecks(
+  userEmail: string,
+  take = 40
+): Promise<StoredScamCheckDetail[]> {
+  const normalized = userEmail.trim().toLowerCase();
+  const sb = getSupabaseAdminClient();
+  if (sb) {
+    const { data, error } = await sb
+      .from("scam_checks")
+      .select("*")
+      .eq("user_email", normalized)
+      .order("created_at", { ascending: false })
+      .limit(take);
+
+    if (!error && data) {
+      return data.map((r) => ({
+        id: r.id,
+        inputText: r.input_text,
+        selectedType: r.selected_type ?? null,
+        riskScore: r.risk_score,
+        riskLevel: r.risk_level,
+        scamCategory: r.scam_category,
+        summary: r.summary,
+        warningSigns: parseJsonStringArray(r.warning_signs),
+        recommendedActions: parseJsonStringArray(r.recommended_actions),
+        confidenceLevel: r.confidence_level,
+        sources: parseJsonStringArray(r.sources),
+        disclaimer: r.disclaimer,
+        hasImage: Boolean(r.has_image),
+        imageUrl: r.image_url ?? null,
+        driveFileId: r.drive_file_id ?? null,
+        extractedText: r.extracted_text ?? null,
+        visualIndicators: parseJsonStringArray(r.visual_indicators),
+        decisivenessFactor: r.decisiveness_factor ?? null,
+        userEmail: r.user_email ?? null,
+        createdAt: r.created_at,
+      }));
+    }
+  }
+
+  const rows = await prisma.scamCheck
+    .findMany({
+      where: { userEmail: normalized },
+      orderBy: { createdAt: "desc" },
+      take,
+    })
+    .catch(() => []);
+
+  return rows.map((r) => ({
+    id: r.id,
+    inputText: r.inputText,
+    selectedType: r.selectedType ?? null,
+    riskScore: r.riskScore,
+    riskLevel: r.riskLevel,
+    scamCategory: r.scamCategory,
+    summary: r.summary,
+    warningSigns: parseJsonStringArray(r.warningSigns),
+    recommendedActions: parseJsonStringArray(r.recommendedActions),
+    confidenceLevel: r.confidenceLevel,
+    sources: parseJsonStringArray(r.sources),
+    disclaimer: r.disclaimer,
+    hasImage: r.hasImage,
+    imageUrl: r.imageUrl ?? null,
+    driveFileId: r.driveFileId ?? null,
+    extractedText: r.extractedText ?? null,
+    visualIndicators: parseJsonStringArray(r.visualIndicators),
+    decisivenessFactor: r.decisivenessFactor ?? null,
+    userEmail: r.userEmail ?? null,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
+export async function deleteUserScamCheck(id: string, userEmail: string): Promise<boolean> {
+  const normalized = userEmail.trim().toLowerCase();
+  const sb = getSupabaseAdminClient();
+  if (sb) {
+    const { error } = await sb
+      .from("scam_checks")
+      .delete()
+      .eq("id", id)
+      .eq("user_email", normalized);
+    if (!error) return true;
+  }
+
+  try {
+    await prisma.scamCheck.deleteMany({
+      where: { id, userEmail: normalized },
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function scamCheckExists(id: string): Promise<boolean> {

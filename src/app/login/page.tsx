@@ -10,7 +10,7 @@ import GoogleSignInButton from "@/components/GoogleSignInButton";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = searchParams.get("next") || "/";
+  const nextPath = searchParams.get("next") || "/check";
   const callbackError =
     searchParams.get("error") === "auth_callback_failed"
       ? "Google sign-in could not be completed. Please try again."
@@ -172,7 +172,7 @@ function LoginForm() {
       <p className="text-sm text-[var(--text-muted)]">
         New to FraudShield?{" "}
         <Link
-          href={`/signup${nextPath !== "/" ? `?next=${encodeURIComponent(nextPath)}` : ""}`}
+          href={`/signup${nextPath !== "/check" ? `?next=${encodeURIComponent(nextPath)}` : ""}`}
           className="font-semibold text-[var(--accent)] hover:underline"
         >
           Create an account

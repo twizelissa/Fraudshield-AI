@@ -10,7 +10,7 @@ import GoogleSignInButton from "@/components/GoogleSignInButton";
 function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = searchParams.get("next") || "/";
+  const nextPath = searchParams.get("next") || "/check";
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -201,7 +201,7 @@ function SignupForm() {
       <p className="text-sm text-[var(--text-muted)]">
         Already have an account?{" "}
         <Link
-          href={`/login${nextPath !== "/" ? `?next=${encodeURIComponent(nextPath)}` : ""}`}
+          href={`/login${nextPath !== "/check" ? `?next=${encodeURIComponent(nextPath)}` : ""}`}
           className="font-semibold text-[var(--accent)] hover:underline"
         >
           Log in

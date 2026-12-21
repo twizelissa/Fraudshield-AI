@@ -9,12 +9,14 @@ import {
   StoredScamReport,
 } from "@/lib/storage";
 import { uploadImageToGoogleDrive } from "@/lib/google-drive";
+import { getCurrentUser } from "@/lib/auth";
 import { AnalyzeRequest, MessageType } from "@/types/fraudshield";
 
 export const maxDuration = 90;
 
 export async function POST(req: NextRequest) {
   try {
+    const currentUser = await getCurrentUser(req);
     const body: AnalyzeRequest = await req.json();
     const { inputText, imageBase64, imageMimeType, selectedType } = body;
 
@@ -156,6 +158,7 @@ export async function POST(req: NextRequest) {
         extractedText: analysis.extracted_text || null,
         visualIndicators: analysis.visual_indicators || [],
         decisivenessFactor: analysis.decisiveness_factor || null,
+        userEmail: currentUser?.email ?? null,
       });
     } catch (dbError) {
       console.error("Non-blocking DB logging note:", dbError);

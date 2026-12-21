@@ -15,7 +15,7 @@ interface NavUser {
 }
 
 const navLinks = [
-  { href: "/check", label: "Scanner" },
+  { href: "/check", label: "AI Workspace" },
   { href: "/threats", label: "Threat feed" },
   { href: "/report", label: "Report" },
   { href: "/about", label: "About" },
@@ -134,7 +134,7 @@ export default function FraudShieldNav() {
           )}
 
           <Link href="/check" className="btn-primary text-sm px-4">
-            Scan a message
+            {user ? "Open AI workspace" : "Scan a message"}
           </Link>
         </div>
 

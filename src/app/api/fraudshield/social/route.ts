@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseSocialInput, probeSocialAccount, SocialPlatform } from "@/lib/social-check";
+import { discoverAssociatedProfiles, parseSocialInput, probeSocialAccount, SocialPlatform } from "@/lib/social-check";
 import {
   addReportedSocialChange,
   createScamCheck,
@@ -35,7 +35,10 @@ export async function POST(req: NextRequest) {
       listScamReports({ take: 200 }).catch(() => []),
     ]);
 
-    const { record, newlyDetectedChanges } = await upsertSocialAccountSnapshot(probe);
+    const [{ record, newlyDetectedChanges }, footprint] = await Promise.all([
+      upsertSocialAccountSnapshot(probe),
+      discoverAssociatedProfiles(parsed.handle, probe),
+    ]);
 
     const handleLower = record.handle.toLowerCase();
     const matchingReports = allReports
@@ -86,6 +89,17 @@ export async function POST(req: NextRequest) {
       signals.push("Username contains high-risk impersonation or financial-lure keywords.");
     }
 
+    if (footprint.platformsFoundCount >= 3) {
+      riskScore = Math.max(5, riskScore - 8);
+      const names = footprint.associatedProfiles.map((p) => p.label).join(", ");
+      signals.push(
+        `Cross-platform presence verified across ${footprint.platformsFoundCount} platforms (${names})${footprint.oldestVerifiedDate ? `, with verified history dating back to ${footprint.oldestVerifiedDate}` : ""}.`
+      );
+    } else if (footprint.platformsFoundCount <= 1 && probe.accountStatus !== "active") {
+      riskScore += 10;
+      signals.push("No corroborating profiles found under this username on other major social platforms.");
+    }
+
     if (signals.length === 0) {
       signals.push(
         `No tracked handle changes or community scam reports found for @${record.handle} on ${parsed.platform}.`
@@ -118,7 +132,7 @@ export async function POST(req: NextRequest) {
         ? `@${record.handle} on ${parsed.platform} matches ${matchingReports.length} community scam report(s) and should be treated as high risk.`
         : record.changeCount > 0
           ? `@${record.handle} (${parsed.platform}) has ${record.changeCount} tracked identity/username change(s) in FraudShield. Verify carefully before sending money.`
-          : `@${record.handle} (${parsed.platform}) status is "${probe.statusLabel}" with 0 tracked changes and 0 scam reports on FraudShield so far.`;
+          : `@${record.handle} (${parsed.platform}) is ${probe.statusLabel}. Found ${footprint.platformsFoundCount} associated profile${footprint.platformsFoundCount === 1 ? "" : "s"} across social platforms${footprint.oldestVerifiedDate ? ` (oldest verified since ${footprint.oldestVerifiedDate})` : ""} with 0 tracked handle changes and 0 scam reports.`;
 
     // Log into scam_checks so it counts toward user history & Admin tries
     try {
@@ -147,6 +161,7 @@ export async function POST(req: NextRequest) {
       data: {
         probe,
         record,
+        footprint,
         newlyDetectedChanges,
         matchingReports,
         riskScore,

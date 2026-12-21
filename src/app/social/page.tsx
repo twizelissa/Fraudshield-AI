@@ -15,10 +15,12 @@ import {
   Flag,
   Plus,
   Users,
+  Globe,
+  ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import UserAvatar from "@/components/UserAvatar";
-import type { LiveSocialProbe, SocialChangeEntry, SocialPlatform } from "@/lib/social-check";
+import type { CrossPlatformFootprint, LiveSocialProbe, SocialChangeEntry, SocialPlatform } from "@/lib/social-check";
 import type { ScamReportItem } from "@/types/fraudshield";
 
 interface SocialAccountRecord {
@@ -42,6 +44,7 @@ interface SocialAccountRecord {
 interface SocialCheckResponseData {
   probe: LiveSocialProbe;
   record: SocialAccountRecord;
+  footprint?: CrossPlatformFootprint;
   newlyDetectedChanges: SocialChangeEntry[];
   matchingReports: ScamReportItem[];
   riskScore: number;
@@ -173,7 +176,7 @@ function SocialCheckerInner() {
           Social media account checker
         </h1>
         <p className="text-base sm:text-lg text-[var(--text-muted)]">
-          Check a TikTok, Instagram, or YouTube account’s live status, permanent ID, how many times its username or name has changed, and whether it matches scam reports.
+          Enter any @username or link to uncover all associated social accounts (Instagram, TikTok, YouTube, GitHub, Linktree, LinkedIn, X, Reddit), live account status, and tracked username changes.
         </p>
       </header>
 
@@ -400,6 +403,136 @@ function SocialCheckerInner() {
               </dd>
             </div>
           </dl>
+
+          {/* Cross-Platform Associated Accounts & Digital Footprint */}
+          {data.footprint && data.footprint.associatedProfiles.length > 0 && (
+            <div className="p-5 sm:p-6 rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--bg)] space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-bold text-[var(--text)] flex items-center gap-2">
+                    <Users className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                    Associated social accounts found ({data.footprint.associatedProfiles.length})
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                    Every public platform linked to <span className="font-mono font-semibold text-[var(--text)]">@{data.record.handle}</span>
+                    {data.footprint.oldestVerifiedDate
+                      ? ` · Oldest verified account since ${data.footprint.oldestVerifiedDate}`
+                      : ""}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {data.footprint.associatedProfiles.map((prof) => {
+                  const isDeepCheckable =
+                    prof.platform === "instagram" ||
+                    prof.platform === "tiktok" ||
+                    prof.platform === "youtube";
+
+                  return (
+                    <div
+                      key={`${prof.platform}-${prof.url}`}
+                      className="p-4 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <UserAvatar
+                              name={prof.displayName || prof.handle}
+                              email={prof.handle}
+                              avatarUrl={prof.avatarUrl}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-[var(--text)] truncate">
+                                {prof.label}
+                              </p>
+                              <p className="text-xs font-mono text-[var(--text-muted)] truncate">
+                                @{prof.handle}
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={cn(
+                              "px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0",
+                              prof.source === "direct_probe"
+                                ? "bg-[var(--safe-surface)] text-[var(--safe)] border-[var(--safe-line)]"
+                                : "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--line)]"
+                            )}
+                          >
+                            {prof.source === "direct_probe" ? "Active" : "Linked"}
+                          </span>
+                        </div>
+
+                        {prof.displayName && (
+                          <p className="text-xs font-semibold text-[var(--text)] truncate">
+                            {prof.displayName}
+                          </p>
+                        )}
+
+                        {prof.statsText && (
+                          <p className="text-xs text-[var(--text-muted)] leading-snug">
+                            {prof.statsText}
+                          </p>
+                        )}
+
+                        {prof.joinedText && (
+                          <p className="text-[11px] font-mono text-[var(--text-muted)]">
+                            Joined: {prof.joinedText}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
+                        <a
+                          href={prof.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
+                        >
+                          Open profile
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+
+                        {isDeepCheckable && prof.platform !== data.record.platform && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPlatform(prof.platform as SocialPlatform);
+                              setQuery(prof.handle);
+                              void runCheck(prof.handle, prof.platform as SocialPlatform);
+                            }}
+                            className="text-xs font-semibold text-[var(--text)] hover:text-[var(--accent)] cursor-pointer"
+                          >
+                            Inspect →
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {data.footprint.linkedWebsites.length > 0 && (
+                <div className="pt-3 border-t border-[var(--line)] flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+                    <Globe className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                    Associated websites:
+                  </span>
+                  {data.footprint.linkedWebsites.map((site) => (
+                    <Link
+                      key={site}
+                      href={`/website?url=${encodeURIComponent(site)}`}
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] hover:border-[var(--accent)] text-xs font-mono font-semibold text-[var(--text)]"
+                    >
+                      {site.replace(/^https?:\/\//, "")}
+                      <ArrowRight className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Profile Details & Handle Change History */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

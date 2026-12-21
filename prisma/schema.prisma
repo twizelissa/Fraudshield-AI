@@ -73,3 +73,23 @@ model ContactMessage {
   status    String   @default("new")
   createdAt DateTime @default(now())
 }
+
+model SocialAccountSnapshot {
+  id            String   @id @default(cuid())
+  platform      String
+  handle        String
+  stableId      String?
+  displayName   String?
+  accountStatus String   @default("active")
+  verified      Boolean  @default(false)
+  followersText String?
+  bio           String?
+  avatarUrl     String?
+  changeCount   Int      @default(0)
+  changeHistory String   @default("[]")
+  checkCount    Int      @default(1)
+  firstSeenAt   DateTime @default(now())
+  lastCheckedAt DateTime @default(now())
+
+  @@unique([platform, handle])
+}

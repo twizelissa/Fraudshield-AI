@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Globe,
@@ -47,13 +48,14 @@ const sampleDomains = [
   "usps-redelivery-tracking-secure.com",
 ];
 
-export default function WebsiteCheckPage() {
+function WebsiteCheckInner() {
+  const searchParams = useSearchParams();
   const [urlInput, setUrlInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<WebsiteCheckResult | null>(null);
 
-  const runCheck = async (target: string) => {
+  const runCheck = useCallback(async (target: string) => {
     const trimmed = target.trim();
     if (!trimmed) {
       setError("Enter a website domain or URL to inspect (e.g. domarilabs.tech).");
@@ -81,7 +83,17 @@ export default function WebsiteCheckPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const initial = searchParams.get("url");
+    if (!initial) return;
+    const timer = setTimeout(() => {
+      setUrlInput(initial);
+      void runCheck(initial);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [searchParams, runCheck]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -418,5 +430,19 @@ export default function WebsiteCheckPage() {
         </section>
       )}
     </div>
+  );
+}
+
+export default function WebsiteCheckPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-5xl px-4 py-16 text-sm text-[var(--text-muted)]">
+          Loading website checker…
+        </div>
+      }
+    >
+      <WebsiteCheckInner />
+    </Suspense>
   );
 }

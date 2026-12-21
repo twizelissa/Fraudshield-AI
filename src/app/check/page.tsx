@@ -25,6 +25,7 @@ import {
   ExternalLink,
   ChevronDown,
   Globe,
+  Users,
 } from "lucide-react";
 import { ScamAnalysis, MessageType, AnalyzeResponse, DomainAgeInfo } from "@/types/fraudshield";
 import ScamResultCard from "@/components/ScamResultCard";
@@ -855,6 +856,13 @@ function ScannerWorkspace() {
             Website check
           </Link>
           <Link
+            href="/social"
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 rounded-[var(--radius-sm)] text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)] transition-colors"
+          >
+            <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Social check
+          </Link>
+          <Link
             href="/threats"
             className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 rounded-[var(--radius-sm)] text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)] transition-colors"
           >
@@ -1399,7 +1407,7 @@ export default function CheckPage() {
     <Suspense
       fallback={
         <div className="h-dvh w-full flex items-center justify-center bg-[var(--bg)] text-sm text-[var(--text-muted)]">
-          Loading FraudShield AI workspace…
+          Loading FraudShield scanner…
         </div>
       }
     >

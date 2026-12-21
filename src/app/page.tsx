@@ -71,73 +71,97 @@ export default async function HomePage() {
 
   return (
     <div className="bg-[var(--bg)]">
-      {/* Section 1: Asymmetric Studio Hero with Live Quick-Check Workbench */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-10 pb-16 sm:pt-16 sm:pb-24">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          <div className="lg:col-span-7 space-y-6">
-            <h1 className="text-4xl sm:text-5xl lg:text-[4rem] font-bold tracking-[-0.03em] leading-[1.03] text-[var(--text)]">
-              Check any message{" "}
-              <span className="ink-slab">before you pay.</span>
-            </h1>
+      {/* Section 1: Crisp Studio Hero with 3-in-1 Verification Suite */}
+      <section className="border-b border-[var(--line)] bg-[var(--surface)]/45">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-12 pb-16 sm:pt-16 sm:pb-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-7 space-y-6">
+              <h1 className="text-4xl sm:text-5xl lg:text-[3.75rem] font-bold tracking-[-0.03em] leading-[1.06] text-[var(--text)]">
+                Verify messages, websites, and accounts{" "}
+                <span className="text-[var(--accent)]">before you pay.</span>
+              </h1>
 
-            <p className="text-lg text-[var(--text-muted)] leading-relaxed max-w-[48ch]">
-              Paste an SMS, job offer, link, or drop a screenshot. FraudShield reads the text, checks active scam patterns, and explains the risk in plain language.
-            </p>
+              <p className="text-base sm:text-lg text-[var(--text-muted)] leading-relaxed max-w-[52ch]">
+                Drop a screenshot, check a website’s real domain age, or inspect TikTok, Instagram, and YouTube accounts for username changes and scam reports.
+              </p>
 
-            {/* Interactive Quick-Check Box right in the hero */}
-            <HeroQuickCheck />
+              {/* Unified 3-Mode Quick-Check Box */}
+              <HeroQuickCheck />
 
-            {/* Structured Ledger Strip — Real Database Counts */}
-            <dl className="grid grid-cols-3 border-y border-[var(--line)] divide-x divide-[var(--line)] max-w-lg">
-              <div className="py-3.5 pr-4">
-                <dt className="text-xs sm:text-sm text-[var(--text-muted)]">Checks run</dt>
-                <dd className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl font-bold tabular-nums text-[var(--text)] mt-0.5">
-                  {totalScans}
-                </dd>
+              {/* Real Database Telemetry Strip */}
+              <dl className="grid grid-cols-3 border-t border-[var(--line)] pt-5 max-w-md gap-4">
+                <div>
+                  <dt className="text-xs text-[var(--text-muted)]">Checks run</dt>
+                  <dd className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+                    {totalScans}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[var(--text-muted)]">Scams logged</dt>
+                  <dd className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+                    {totalReports}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[var(--text-muted)]">Image scans</dt>
+                  <dd className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl font-bold tabular-nums text-[var(--text)] mt-0.5">
+                    {imageScans}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            {/* Right Column: Elevated Visual + 3 Verification Pillars */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="overflow-hidden rounded-2xl bg-[var(--bg)] border border-[var(--line)] shadow-sm">
+                <Image
+                  src="/images/hero-shield.jpg"
+                  alt="FraudShield geometric navy metal and glass shield deflecting a crimson phishing hook"
+                  width={1200}
+                  height={900}
+                  priority
+                  className="w-full h-auto block object-cover"
+                />
+                <div className="p-4 border-t border-[var(--line)] bg-[var(--bg)] flex items-center justify-between gap-4">
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="text-sm font-semibold text-[var(--text)] truncate">
+                      Sample verdict: Fake job offer
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Upfront fee + newly registered domain detected
+                    </p>
+                  </div>
+                  <span className="font-[family-name:var(--font-mono)] text-xs font-bold tabular-nums px-2.5 py-1 rounded-full bg-[var(--danger-surface)] text-[var(--danger)] border border-[var(--danger-line)] shrink-0">
+                    96/100
+                  </span>
+                </div>
               </div>
-              <div className="py-3.5 px-4">
-                <dt className="text-xs sm:text-sm text-[var(--text-muted)]">Scams logged</dt>
-                <dd className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl font-bold tabular-nums text-[var(--text)] mt-0.5">
-                  {totalReports}
-                </dd>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <Link
+                  href="/check"
+                  className="p-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] hover:border-[var(--accent)] transition-colors"
+                >
+                  <p className="text-xs font-bold text-[var(--text)]">Scanner</p>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5">Text &amp; OCR</p>
+                </Link>
+                <Link
+                  href="/website"
+                  className="p-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] hover:border-[var(--accent)] transition-colors"
+                >
+                  <p className="text-xs font-bold text-[var(--text)]">Websites</p>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5">Domain age</p>
+                </Link>
+                <Link
+                  href="/social"
+                  className="p-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] hover:border-[var(--accent)] transition-colors"
+                >
+                  <p className="text-xs font-bold text-[var(--text)]">Social</p>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5">TT · IG · YT</p>
+                </Link>
               </div>
-              <div className="py-3.5 pl-4">
-                <dt className="text-xs sm:text-sm text-[var(--text-muted)]">Image scans</dt>
-                <dd className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl font-bold tabular-nums text-[var(--text)] mt-0.5">
-                  {imageScans}
-                </dd>
-              </div>
-            </dl>
+            </div>
           </div>
-
-          {/* Right Column: Studio Shield Photograph + Crisp Live Verdict Overlay */}
-          <figure className="lg:col-span-5 relative">
-            <div className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--line)]">
-              <Image
-                src="/images/hero-shield.jpg"
-                alt="FraudShield geometric navy metal and glass shield deflecting a crimson phishing hook"
-                width={1200}
-                height={900}
-                priority
-                className="w-full h-auto block object-cover"
-              />
-            </div>
-
-            {/* Grounded editorial sample output plate — explains what the tool produces in 2 seconds */}
-            <div className="mt-4 p-4 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface)] flex items-center justify-between gap-4">
-              <div className="space-y-0.5 min-w-0">
-                <p className="text-sm font-semibold text-[var(--text)] truncate">
-                  Sample verdict: Fake job offer
-                </p>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Upfront starter-kit fee + WhatsApp recruiter detected
-                </p>
-              </div>
-              <span className="font-[family-name:var(--font-mono)] text-sm font-semibold tabular-nums px-2.5 py-1 rounded-full bg-[var(--danger-surface)] text-[var(--danger)] border border-[var(--danger-line)] shrink-0">
-                96/100
-              </span>
-            </div>
-          </figure>
         </div>
       </section>
 

@@ -46,7 +46,7 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
                     href="/check"
                     className="inline-flex items-center min-h-[44px] text-[var(--text-on-ink-muted)] hover:text-[var(--text-on-ink)] transition-colors cursor-pointer"
                   >
-                    AI workspace
+                    Scam scanner
                   </Link>
                 </li>
                 <li>
@@ -55,6 +55,14 @@ export default function AppChrome({ children }: { children: React.ReactNode }) {
                     className="inline-flex items-center min-h-[44px] text-[var(--text-on-ink-muted)] hover:text-[var(--text-on-ink)] transition-colors cursor-pointer"
                   >
                     Website check
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/social"
+                    className="inline-flex items-center min-h-[44px] text-[var(--text-on-ink-muted)] hover:text-[var(--text-on-ink)] transition-colors cursor-pointer"
+                  >
+                    Social check
                   </Link>
                 </li>
                 <li>

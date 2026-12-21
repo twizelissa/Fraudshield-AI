@@ -89,3 +89,26 @@ values
   ('rep-3', 'HIRING: Remote Data Entry Clerk. Earn $500/day. Purchase mandatory starter kit for $150 refundable on first paycheck. WhatsApp: +1-555-0198.', 'Fake job', 'United Kingdom', 'ap***@outlook.com', 15),
   ('rep-4', 'AI automated crypto algorithm yields 300% weekly returns with zero risk. Send 0.05 BTC to VIP tier bot: @crypto_guru_wealth_bot.', 'Fake investment', 'Canada', 'in***@gmail.com', 9)
 on conflict (id) do nothing;
+
+create table if not exists public.social_account_snapshots (
+  id text primary key,
+  platform text not null check (platform in ('tiktok', 'instagram', 'youtube')),
+  handle text not null,
+  stable_id text,
+  display_name text,
+  account_status text not null default 'active',
+  verified boolean not null default false,
+  followers_text text,
+  bio text,
+  avatar_url text,
+  change_count integer not null default 0,
+  change_history jsonb not null default '[]'::jsonb,
+  check_count integer not null default 1,
+  first_seen_at timestamptz not null default now(),
+  last_checked_at timestamptz not null default now(),
+  unique (platform, handle)
+);
+
+create index if not exists idx_social_snapshots_stable_id on public.social_account_snapshots (platform, stable_id);
+create index if not exists idx_social_snapshots_last_checked on public.social_account_snapshots (last_checked_at desc);
+alter table public.social_account_snapshots enable row level security;

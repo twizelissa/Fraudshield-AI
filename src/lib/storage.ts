@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getSupabaseAdminClient, isSupabaseStorageConfigured } from "@/lib/supabase/admin";
 import { getGoogleDriveStatus } from "@/lib/google-drive";
 import { DomainAgeInfo } from "@/types/fraudshield";
+import { LiveSocialProbe, SocialChangeEntry, SocialPlatform } from "@/lib/social-check";
 
 function newId(prefix: string): string {
   return `${prefix}_${crypto.randomBytes(8).toString("hex")}`;
@@ -1052,5 +1053,333 @@ export async function listAdminAccountsWithStats(): Promise<{
     accounts,
     totalScanTries: checksList.length,
     guestScanTries,
+  };
+}
+
+
+// ============================================================================
+// SOCIAL MEDIA ACCOUNT SNAPSHOTS & USERNAME CHANGE TRACKING
+// ============================================================================
+
+export interface SocialAccountRecord {
+  id: string;
+  platform: SocialPlatform;
+  handle: string;
+  stableId: string | null;
+  displayName: string | null;
+  accountStatus: string;
+  verified: boolean;
+  followersText: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+  changeCount: number;
+  changeHistory: SocialChangeEntry[];
+  checkCount: number;
+  firstSeenAt: string;
+  lastCheckedAt: string;
+}
+
+function parseChangeHistory(val: unknown): SocialChangeEntry[] {
+  if (Array.isArray(val)) return val as SocialChangeEntry[];
+  if (typeof val === "string") {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? (parsed as SocialChangeEntry[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+export async function upsertSocialAccountSnapshot(
+  probe: LiveSocialProbe
+): Promise<{ record: SocialAccountRecord; newlyDetectedChanges: SocialChangeEntry[] }> {
+  const nowIso = new Date().toISOString();
+  const handle = probe.handle.trim().toLowerCase();
+  const sb = getSupabaseAdminClient();
+
+  if (sb) {
+    // 1. Find existing record by permanent stableId first (catches @handle renames!), else by (platform, handle)
+    let existing: Record<string, unknown> | null = null;
+    if (probe.stableId) {
+      const { data } = await sb
+        .from("social_account_snapshots")
+        .select("*")
+        .eq("platform", probe.platform)
+        .eq("stable_id", probe.stableId)
+        .maybeSingle();
+      if (data) existing = data as Record<string, unknown>;
+    }
+    if (!existing) {
+      const { data } = await sb
+        .from("social_account_snapshots")
+        .select("*")
+        .eq("platform", probe.platform)
+        .eq("handle", handle)
+        .maybeSingle();
+      if (data) existing = data as Record<string, unknown>;
+    }
+
+    if (existing) {
+      const history = parseChangeHistory(existing.change_history);
+      const newlyDetectedChanges: SocialChangeEntry[] = [];
+
+      const prevHandle = String(existing.handle || "").toLowerCase();
+      if (prevHandle && prevHandle !== handle) {
+        newlyDetectedChanges.push({
+          field: "handle",
+          from: `@${prevHandle}`,
+          to: `@${handle}`,
+          detectedAt: nowIso,
+        });
+      }
+
+      const prevName = existing.display_name ? String(existing.display_name) : null;
+      if (prevName && probe.displayName && prevName !== probe.displayName) {
+        newlyDetectedChanges.push({
+          field: "display_name",
+          from: prevName,
+          to: probe.displayName,
+          detectedAt: nowIso,
+        });
+      }
+
+      const prevStatus = String(existing.account_status || "");
+      if (
+        prevStatus &&
+        prevStatus !== probe.accountStatus &&
+        probe.accountStatus !== "restricted" &&
+        prevStatus !== "restricted"
+      ) {
+        newlyDetectedChanges.push({
+          field: "status",
+          from: prevStatus,
+          to: probe.accountStatus,
+          detectedAt: nowIso,
+        });
+      }
+
+      const mergedHistory = [...newlyDetectedChanges, ...history].slice(0, 50);
+      const nextChangeCount = Number(existing.change_count || 0) + newlyDetectedChanges.length;
+      const nextCheckCount = Number(existing.check_count || 1) + 1;
+
+      const { data: updated, error } = await sb
+        .from("social_account_snapshots")
+        .update({
+          handle,
+          stable_id: probe.stableId || (existing.stable_id as string | null) || null,
+          display_name: probe.displayName || prevName,
+          account_status: probe.accountStatus,
+          verified: probe.verified || Boolean(existing.verified),
+          followers_text: probe.followersText || (existing.followers_text as string | null) || null,
+          bio: probe.bio || (existing.bio as string | null) || null,
+          avatar_url: probe.avatarUrl || (existing.avatar_url as string | null) || null,
+          change_count: nextChangeCount,
+          change_history: mergedHistory,
+          check_count: nextCheckCount,
+          last_checked_at: nowIso,
+        })
+        .eq("id", String(existing.id))
+        .select("*")
+        .single();
+
+      if (!error && updated) {
+        return {
+          newlyDetectedChanges,
+          record: {
+            id: updated.id,
+            platform: updated.platform,
+            handle: updated.handle,
+            stableId: updated.stable_id ?? null,
+            displayName: updated.display_name ?? null,
+            accountStatus: updated.account_status,
+            verified: Boolean(updated.verified),
+            followersText: updated.followers_text ?? null,
+            bio: updated.bio ?? null,
+            avatarUrl: updated.avatar_url ?? null,
+            changeCount: Number(updated.change_count || 0),
+            changeHistory: parseChangeHistory(updated.change_history),
+            checkCount: Number(updated.check_count || 1),
+            firstSeenAt: updated.first_seen_at,
+            lastCheckedAt: updated.last_checked_at,
+          },
+        };
+      }
+    } else {
+      const id = newId("soc");
+      const { data: inserted, error } = await sb
+        .from("social_account_snapshots")
+        .insert({
+          id,
+          platform: probe.platform,
+          handle,
+          stable_id: probe.stableId,
+          display_name: probe.displayName,
+          account_status: probe.accountStatus,
+          verified: probe.verified,
+          followers_text: probe.followersText,
+          bio: probe.bio,
+          avatar_url: probe.avatarUrl,
+          change_count: 0,
+          change_history: [],
+          check_count: 1,
+          first_seen_at: nowIso,
+          last_checked_at: nowIso,
+        })
+        .select("*")
+        .single();
+
+      if (!error && inserted) {
+        return {
+          newlyDetectedChanges: [],
+          record: {
+            id: inserted.id,
+            platform: inserted.platform,
+            handle: inserted.handle,
+            stableId: inserted.stable_id ?? null,
+            displayName: inserted.display_name ?? null,
+            accountStatus: inserted.account_status,
+            verified: Boolean(inserted.verified),
+            followersText: inserted.followers_text ?? null,
+            bio: inserted.bio ?? null,
+            avatarUrl: inserted.avatar_url ?? null,
+            changeCount: 0,
+            changeHistory: [],
+            checkCount: 1,
+            firstSeenAt: inserted.first_seen_at,
+            lastCheckedAt: inserted.last_checked_at,
+          },
+        };
+      }
+    }
+  }
+
+  // Fallback when Supabase is not configured
+  return {
+    newlyDetectedChanges: [],
+    record: {
+      id: newId("soc"),
+      platform: probe.platform,
+      handle,
+      stableId: probe.stableId,
+      displayName: probe.displayName,
+      accountStatus: probe.accountStatus,
+      verified: probe.verified,
+      followersText: probe.followersText,
+      bio: probe.bio,
+      avatarUrl: probe.avatarUrl,
+      changeCount: 0,
+      changeHistory: [],
+      checkCount: 1,
+      firstSeenAt: nowIso,
+      lastCheckedAt: nowIso,
+    },
+  };
+}
+
+export async function addReportedSocialChange(input: {
+  platform: SocialPlatform;
+  handle: string;
+  previousHandle: string;
+  note?: string;
+}): Promise<SocialAccountRecord | null> {
+  const handle = input.handle.trim().replace(/^@/, "").toLowerCase();
+  const prev = input.previousHandle.trim().replace(/^@/, "").toLowerCase();
+  if (!handle || !prev || handle === prev) return null;
+
+  const nowIso = new Date().toISOString();
+  const entry: SocialChangeEntry = {
+    field: "reported_former_handle",
+    from: `@${prev}`,
+    to: `@${handle}`,
+    detectedAt: nowIso,
+    note: input.note?.trim() || "Reported by community member",
+  };
+
+  const sb = getSupabaseAdminClient();
+  if (!sb) return null;
+
+  const { data: existing } = await sb
+    .from("social_account_snapshots")
+    .select("*")
+    .eq("platform", input.platform)
+    .eq("handle", handle)
+    .maybeSingle();
+
+  if (!existing) {
+    const id = newId("soc");
+    const { data: inserted } = await sb
+      .from("social_account_snapshots")
+      .insert({
+        id,
+        platform: input.platform,
+        handle,
+        account_status: "active",
+        change_count: 1,
+        change_history: [entry],
+        check_count: 1,
+        first_seen_at: nowIso,
+        last_checked_at: nowIso,
+      })
+      .select("*")
+      .single();
+    if (!inserted) return null;
+    return {
+      id: inserted.id,
+      platform: inserted.platform,
+      handle: inserted.handle,
+      stableId: inserted.stable_id ?? null,
+      displayName: inserted.display_name ?? null,
+      accountStatus: inserted.account_status,
+      verified: Boolean(inserted.verified),
+      followersText: inserted.followers_text ?? null,
+      bio: inserted.bio ?? null,
+      avatarUrl: inserted.avatar_url ?? null,
+      changeCount: Number(inserted.change_count || 1),
+      changeHistory: parseChangeHistory(inserted.change_history),
+      checkCount: Number(inserted.check_count || 1),
+      firstSeenAt: inserted.first_seen_at,
+      lastCheckedAt: inserted.last_checked_at,
+    };
+  }
+
+  const history = parseChangeHistory(existing.change_history);
+  const alreadyLogged = history.some(
+    (h) => h.from.toLowerCase() === entry.from.toLowerCase() && h.to.toLowerCase() === entry.to.toLowerCase()
+  );
+  const merged = alreadyLogged ? history : [entry, ...history].slice(0, 50);
+  const nextCount = alreadyLogged
+    ? Number(existing.change_count || 0)
+    : Number(existing.change_count || 0) + 1;
+
+  const { data: updated } = await sb
+    .from("social_account_snapshots")
+    .update({
+      change_count: nextCount,
+      change_history: merged,
+      last_checked_at: nowIso,
+    })
+    .eq("id", existing.id)
+    .select("*")
+    .single();
+
+  if (!updated) return null;
+  return {
+    id: updated.id,
+    platform: updated.platform,
+    handle: updated.handle,
+    stableId: updated.stable_id ?? null,
+    displayName: updated.display_name ?? null,
+    accountStatus: updated.account_status,
+    verified: Boolean(updated.verified),
+    followersText: updated.followers_text ?? null,
+    bio: updated.bio ?? null,
+    avatarUrl: updated.avatar_url ?? null,
+    changeCount: Number(updated.change_count || 0),
+    changeHistory: parseChangeHistory(updated.change_history),
+    checkCount: Number(updated.check_count || 1),
+    firstSeenAt: updated.first_seen_at,
+    lastCheckedAt: updated.last_checked_at,
   };
 }

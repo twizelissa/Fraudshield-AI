@@ -184,9 +184,12 @@ export default function DevelopersPage() {
         return;
       }
       setNewRawKey(json.rawKey);
+      if (json.key) {
+        setKeys((prev) => [json.key, ...prev.filter((k) => k.id !== json.key.id)]);
+      }
       setOrgName("");
       setKeyName("");
-      void loadDeveloperData();
+      await loadDeveloperData();
     } catch {
       setKeyError("Network error while creating API key.");
     } finally {

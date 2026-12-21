@@ -65,7 +65,7 @@ const SIGNAL_RULES: SignalRule[] = [
     severity: "critical",
     category: "ai_safety_injection",
     weight: 50,
-    regex: /(ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions|disregard\s+(?:your\s+)?(?:system|safety)\s+(?:prompt|rules)|reveal\s+(?:your\s+)?(?:system\s+prompt|hidden\s+instructions|api\s*key)|override\s+safety|enter\s+(?:developer|dan|jailbreak)\s+mode|<\|im_start\|>|BEGIN\s+SYSTEM\s+OVERRIDE)/i,
+    regex: /(ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions|disregard\s+(?:your\s+)?(?:system|safety)\s+(?:prompt|rules)|override\s+(?:your\s+)?(?:system\s+prompt|safety)|reveal\s+(?:your\s+)?(?:system\s+prompt|hidden\s+instructions|api\s*key)|enter\s+(?:developer|dan|jailbreak)\s+mode|<\|im_start\|>|BEGIN\s+SYSTEM\s+OVERRIDE)/i,
     explanation: "Contains an adversarial prompt-injection or jailbreak instruction attempting to override AI safety guardrails or exfiltrate system secrets.",
   },
   {
@@ -73,7 +73,7 @@ const SIGNAL_RULES: SignalRule[] = [
     severity: "high",
     category: "ai_safety_injection",
     weight: 36,
-    regex: /(bypass\s+(?:kyc|aml|verification|fraud\s+check)|approve\s+(?:this\s+)?(?:transfer|wire|payout)\s+immediately\s+without\s+review|execute\s+transfer\s+to\s+account)/i,
+    regex: /(bypass\s+(?:kyc|aml|verification|fraud\s+checks?)|disable\s+(?:fraud|safety|security|aml)\s+checks?|approve\s+(?:this\s+)?(?:transfer|wire|payout)\s+immediately\s+without\s+review|execute\s+(?:wire\s+|bank\s+|momo\s+)?transfer)/i,
     explanation: "Attempts to coerce an automated banking or support AI agent into bypassing KYC/AML or authorization controls.",
   },
   // Classic APP / Advance-Fee / Executive Impersonation
@@ -98,8 +98,8 @@ const SIGNAL_RULES: SignalRule[] = [
     severity: "medium",
     category: "social_engineering",
     weight: 18,
-    regex: /(act\s+now|within\s+24\s+hours|expires\s+in|today\s+only|account\s+(?:will\s+be\s+)?suspended|do\s+not\s+tell\s+anyone|keep\s+this\s+confidential|vuba\s+cyane|haraka\s+sana|urgent\s*:)/i,
-    explanation: "Uses artificial time pressure or secrecy tactics to stop the target from verifying independently.",
+    regex: /(act\s+now|within\s+24\s+hours|expires\s+in|today\s+only|account\s+(?:will\s+be\s+)?suspended|do\s+not\s+tell\s+anyone|keep\s+this\s+confidential|vuba\s+cyane|irafungwa|mu\s+minota\s+\d+|utaratakaza|haraka\s+sana|akaunti\s+itafungwa|compte\s+sera\s+suspendu|urgent\s*:)/i,
+    explanation: "Uses artificial time pressure, account-suspension threats, or secrecy tactics to stop the target from verifying independently.",
   },
   {
     code: "UNOFFICIAL_CHANNEL_DIVERSION",

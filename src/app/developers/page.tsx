@@ -99,6 +99,7 @@ export default function DevelopersPage() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [codeLang, setCodeLang] = useState<CodeLang>("curl");
   const [copiedCode, setCopiedCode] = useState(false);
+  const [apiOrigin, setApiOrigin] = useState("https://fraudshield-two.vercel.app");
 
   // Key management state
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
@@ -128,6 +129,9 @@ export default function DevelopersPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
+      if (typeof window !== "undefined" && window.location?.origin) {
+        setApiOrigin(window.location.origin);
+      }
       void loadDeveloperData();
     }, 0);
     return () => clearTimeout(timer);
@@ -220,11 +224,11 @@ export default function DevelopersPage() {
   const sampleKey = newRawKey || "fs_live_YOUR_API_KEY";
   const escapedText = payloadText.replace(/"/g, '\\"').replace(/\r?\n/g, " ");
   const codeSnippets: Record<CodeLang, string> = {
-    curl: `curl -X POST http://localhost:3000/api/v1/shield \
-  -H "Content-Type: application/json" \
-  -H "x-api-key: ${sampleKey}" \
+    curl: `curl -X POST ${apiOrigin}/api/v1/shield \\
+  -H "Content-Type: application/json" \\
+  -H "x-api-key: ${sampleKey}" \\
   -d '{"text": "${escapedText}", "channel": "${channel}", "check_domains": ${checkDomains}}'`,
-    node: `const res = await fetch("http://localhost:3000/api/v1/shield", {
+    node: `const res = await fetch("${apiOrigin}/api/v1/shield", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
@@ -243,7 +247,7 @@ if (data.decision === "BLOCK") {
     python: `import requests
 
 res = requests.post(
-    "http://localhost:3000/api/v1/shield",
+    "${apiOrigin}/api/v1/shield",
     headers={"x-api-key": "${sampleKey}"},
     json={
         "text": "${escapedText}",
